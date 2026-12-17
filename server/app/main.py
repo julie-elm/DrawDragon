@@ -1,0 +1,84 @@
+import asyncio
+import secrets
+import time
+from collections import defaultdict, deque
+from io import BytesIO
+
+from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi.responses import Response
+from PIL import Image, ImageOps, UnidentifiedImageError
+from starlette.concurrency import run_in_threadpool
+
+from .bfl import BflClient, GenerationError
+from .config import Settings
+
+
+settings = Settings.from_env()
+app = FastAPI(title="DrawDragon API", version="0.1.0")
+bfl_client = BflClient(settings)
+generation_slots = asyncio.Semaphore(2)
+request_history: dict[str, deque[float]] = defaultdict(deque)
+
+
+@app.get("/api/v1/health")
+async def health() -> dict[str, str]:
+    return {"status": "ok"}
+
+
+@app.post("/api/v1/dragons", response_class=Response)
+async def create_dragon(
+    request: Request,
+    image: UploadFile = File(...),
+    x_api_key: str | None = Header(default=None),
+) -> Response:
+    if settings.app_api_key and (
+        x_api_key is None or not secrets.compare_digest(x_api_key, settings.app_api_key)
+    ):
+        raise HTTPException(status_code=401, detail="Invalid application access code")
+
+    check_rate_limit(request.client.host if request.client else "unknown")
+    uploaded = await image.read(settings.max_image_bytes + 1)
+    await image.close()
+    if len(uploaded) > settings.max_image_bytes:
+        raise HTTPException(status_code=413, detail="Image is larger than 12 MB")
+    if not uploaded:
+        raise HTTPException(status_code=400, detail="Image is empty")
+
+    try:
+        normalized = await run_in_threadpool(normalize_image, uploaded)
+    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as error:
+        raise HTTPException(status_code=415, detail="Unsupported or damaged image") from error
+
+    async with generation_slots:
+        try:
+            result = await bfl_client.generate(normalized)
+        except GenerationError as error:
+            raise HTTPException(status_code=502, detail=str(error)) from error
+
+    return Response(
+        content=result,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "no-store"},
+    )
+
+
+def normalize_image(data: bytes) -> bytes:
+    Image.MAX_IMAGE_PIXELS = 25_000_000
+    with Image.open(BytesIO(data)) as source:
+        source.load()
+        converted = ImageOps.exif_transpose(source).convert("RGB")
+        converted.thumbnail((1536, 1536), Image.Resampling.LANCZOS)
+        output = BytesIO()
+        converted.save(output, format="JPEG", quality=90, optimize=True)
+        return output.getvalue()
+
+
+def check_rate_limit(client: str) -> None:
+    now = time.monotonic()
+    window_start = now - settings.rate_window_seconds
+    history = request_history[client]
+    while history and history[0] < window_start:
+        history.popleft()
+    if len(history) >= settings.rate_limit:
+        raise HTTPException(status_code=429, detail="Too many generations; try again later")
+    history.append(now)

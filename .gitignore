@@ -1,0 +1,37 @@
+# Secrets and local configuration
+.env
+**/.env
+!.env.example
+*.jks
+*.keystore
+local.properties
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.venv-sd15/
+.cache/
+experiments/outputs/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Android and Gradle
+.android-sdk/
+.downloads/
+.gradle/
+**/build/
+.cxx/
+.idea/
+*.iml
+*.apk
+*.aab
+
+# OS and editor files
+.DS_Store
+Thumbs.db
+.vscode/
+
+# Runtime output
+server/tmp/
