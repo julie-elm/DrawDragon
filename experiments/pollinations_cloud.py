@@ -53,7 +53,7 @@ def main() -> None:
     key = load_api_key()
     metrics = {
         "backend": "pollinations-flux.2-klein-4b",
-        "resolution": [768, 512],
+        "requested_resolution": [768, 512],
         "images": [],
     }
 
@@ -85,9 +85,12 @@ def main() -> None:
             elapsed = time.perf_counter() - started
             output_path = args.output_dir / f"{photo.stem}_cloud.jpg"
             output_path.write_bytes(image_bytes)
+            with Image.open(io.BytesIO(image_bytes)) as generated:
+                output_resolution = list(generated.size)
             metrics["images"].append({
                 "input": str(photo),
                 "output": str(output_path),
+                "output_resolution": output_resolution,
                 "generation_seconds": round(elapsed, 3),
             })
             print(f"{photo.name}: {elapsed:.1f}s -> {output_path}", flush=True)

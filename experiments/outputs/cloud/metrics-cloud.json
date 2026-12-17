@@ -1,0 +1,28 @@
+{
+  "backend": "pollinations-flux.2-klein-4b",
+  "requested_resolution": [
+    768,
+    512
+  ],
+  "output_resolution": [
+    1024,
+    688
+  ],
+  "images": [
+    {
+      "input": "test_photos\\01_circuit.jpg",
+      "output": "experiments\\outputs\\cloud\\01_circuit_cloud.jpg",
+      "generation_seconds": 10.457
+    },
+    {
+      "input": "test_photos\\02_coffee.jpg",
+      "output": "experiments\\outputs\\cloud\\02_coffee_cloud.jpg",
+      "generation_seconds": 8.595
+    },
+    {
+      "input": "test_photos\\03_mountain.jpg",
+      "output": "experiments\\outputs\\cloud\\03_mountain_cloud.jpg",
+      "generation_seconds": 8.368
+    }
+  ]
+}

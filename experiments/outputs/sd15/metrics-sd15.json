@@ -1,0 +1,28 @@
+{
+  "backend": "local-sd15-controlnet-canny",
+  "gpu": "NVIDIA GeForce RTX 3050 Laptop GPU",
+  "resolution": [
+    768,
+    512
+  ],
+  "steps": 20,
+  "seed": 42,
+  "cold_load_seconds": 1135.927,
+  "images": [
+    {
+      "input": "test_photos\\01_circuit.jpg",
+      "output": "experiments\\outputs\\sd15\\01_circuit_sd15.jpg",
+      "generation_seconds": 20.163
+    },
+    {
+      "input": "test_photos\\02_coffee.jpg",
+      "output": "experiments\\outputs\\sd15\\02_coffee_sd15.jpg",
+      "generation_seconds": 15.423
+    },
+    {
+      "input": "test_photos\\03_mountain.jpg",
+      "output": "experiments\\outputs\\sd15\\03_mountain_sd15.jpg",
+      "generation_seconds": 14.701
+    }
+  ]
+}
