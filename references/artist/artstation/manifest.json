@@ -1,0 +1,504 @@
+{
+  "artist": "takumy_s",
+  "profile": "https://www.artstation.com/takumy_s",
+  "downloaded_at": "2026-12-18T13:10:48.495831+00:00",
+  "scope": "Public project images only; no source models or paid assets",
+  "projects": [
+    {
+      "id": 22950215,
+      "title": "The Apotheosis of Machines",
+      "slug": "the-apotheosis-of-machines",
+      "permalink": "https://www.artstation.com/artwork/egR5Zb",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 102877520,
+          "title": "video cover",
+          "asset_type": "video",
+          "source_url": "https://cdna.artstation.com/p/assets/videos/images/102/877/520/large/takymu_-maxresdefault.jpg?1790874900",
+          "file": "the-apotheosis-of-machines/01_102877520.jpg",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "id": 102877717,
+          "title": "model, r1",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/102/877/717/large/takymu_-r1.webp?1790875255",
+          "file": "the-apotheosis-of-machines/02_102877717.webp",
+          "width": 1463,
+          "height": 1150
+        },
+        {
+          "id": 102877719,
+          "title": "model, r2",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/102/877/719/large/takymu_-r2.webp?1790875261",
+          "file": "the-apotheosis-of-machines/03_102877719.webp",
+          "width": 1920,
+          "height": 1047
+        },
+        {
+          "id": 102877724,
+          "title": "model, r3",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/102/877/724/large/takymu_-r3.webp?1790875266",
+          "file": "the-apotheosis-of-machines/04_102877724.webp",
+          "width": 1761,
+          "height": 1148
+        },
+        {
+          "id": 102877760,
+          "title": "frame",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/102/877/760/large/takymu_-still-600-epic-amber-color.webp?1790875317",
+          "file": "the-apotheosis-of-machines/05_102877760.webp",
+          "width": 1920,
+          "height": 1080
+        }
+      ]
+    },
+    {
+      "id": 17975409,
+      "title": "Space and dragons",
+      "slug": "space-and-dragons",
+      "permalink": "https://www.artstation.com/artwork/lDm1wV",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 74355701,
+          "title": "video cover",
+          "asset_type": "video",
+          "source_url": "https://cdnb.artstation.com/p/assets/videos/images/074/355/701/large/takymu_-maxresdefault.jpg?1711888534",
+          "file": "space-and-dragons/01_74355701.jpg",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "id": 74355771,
+          "title": "cover",
+          "asset_type": "cover",
+          "source_url": "https://cdnb.artstation.com/p/assets/covers/images/074/355/771/large/takymu_-takymu-preview-artstation.jpg?1711888850",
+          "file": "space-and-dragons/02_74355771.jpg",
+          "width": 652,
+          "height": 556
+        }
+      ]
+    },
+    {
+      "id": 16156467,
+      "title": "Infernal Dragon",
+      "slug": "infernal-dragon-2",
+      "permalink": "https://www.artstation.com/artwork/DvQq2o",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 64951955,
+          "title": "ren 1",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/064/951/955/large/takymu_-r2.jpg?1689151509",
+          "file": "infernal-dragon-2/01_64951955.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 64952337,
+          "title": "cover",
+          "asset_type": "cover",
+          "source_url": "https://cdnb.artstation.com/p/assets/covers/images/064/952/337/large/takymu_-takymu-highresscreenshot00014-2.jpg?1689152154",
+          "file": "infernal-dragon-2/02_64952337.jpg",
+          "width": 1546,
+          "height": 1439
+        },
+        {
+          "id": 64951975,
+          "title": "ren 2",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/064/951/975/large/takymu_-r3.jpg?1689151534",
+          "file": "infernal-dragon-2/03_64951975.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 64952020,
+          "title": "ren 3",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/064/952/020/large/takymu_-r1.jpg?1689151608",
+          "file": "infernal-dragon-2/04_64952020.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 64952034,
+          "title": "ren 4",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/064/952/034/large/takymu_-r4.jpg?1689151626",
+          "file": "infernal-dragon-2/05_64952034.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 64952067,
+          "title": "wireframe",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/064/952/067/large/takymu_-wireframe.jpg?1689151683",
+          "file": "infernal-dragon-2/06_64952067.jpg",
+          "width": 1920,
+          "height": 849
+        },
+        {
+          "id": 64952073,
+          "title": "rig",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/064/952/073/large/takymu_-rig.jpg?1689151699",
+          "file": "infernal-dragon-2/07_64952073.jpg",
+          "width": 1920,
+          "height": 808
+        }
+      ]
+    },
+    {
+      "id": 15657313,
+      "title": "Researcher",
+      "slug": "researcher-49",
+      "permalink": "https://www.artstation.com/artwork/blB13a",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 62465649,
+          "title": "ren1",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/062/465/649/large/takymu_-r1.jpg?1683199416",
+          "file": "researcher-49/01_62465649.jpg",
+          "width": 1920,
+          "height": 816
+        },
+        {
+          "id": 62492919,
+          "title": "cover",
+          "asset_type": "cover",
+          "source_url": "https://cdnb.artstation.com/p/assets/covers/images/062/492/919/large/takymu_-takymu-r1-2.jpg?1683256913",
+          "file": "researcher-49/02_62492919.jpg",
+          "width": 1747,
+          "height": 1632
+        },
+        {
+          "id": 62426699,
+          "title": "ren2",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/062/426/699/large/takymu_-r2.jpg?1683111988",
+          "file": "researcher-49/03_62426699.jpg",
+          "width": 1920,
+          "height": 816
+        },
+        {
+          "id": 62465904,
+          "title": "ren3",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/062/465/904/large/takymu_-r2.jpg?1683200036",
+          "file": "researcher-49/04_62465904.jpg",
+          "width": 1920,
+          "height": 816
+        },
+        {
+          "id": 62426861,
+          "title": "ren4",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/062/426/861/large/takymu_-r3.jpg?1683112387",
+          "file": "researcher-49/05_62426861.jpg",
+          "width": 1920,
+          "height": 816
+        },
+        {
+          "id": 62427668,
+          "title": "wireframe environment",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/062/427/668/large/takymu_-wireframe.jpg?1683113850",
+          "file": "researcher-49/06_62427668.jpg",
+          "width": 1643,
+          "height": 797
+        },
+        {
+          "id": 62427804,
+          "title": "wireframe character",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/062/427/804/large/takymu_-wireframe-dragon1.jpg?1683114045",
+          "file": "researcher-49/07_62427804.jpg",
+          "width": 1554,
+          "height": 794
+        },
+        {
+          "id": 62427819,
+          "title": "wireframe head",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/062/427/819/large/takymu_-wireframe-dragon2.jpg?1683114076",
+          "file": "researcher-49/08_62427819.jpg",
+          "width": 1232,
+          "height": 827
+        },
+        {
+          "id": 62427907,
+          "title": "dragon alphabet",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/062/427/907/large/takymu_-dralphabet.jpg?1683114194",
+          "file": "researcher-49/09_62427907.jpg",
+          "width": 1695,
+          "height": 692
+        }
+      ]
+    },
+    {
+      "id": 14676952,
+      "title": "Dragon in the castle (realtime)",
+      "slug": "dragon-in-the-castle-realtime",
+      "permalink": "https://www.artstation.com/artwork/LeAgeR",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 57752621,
+          "title": "render",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/057/752/621/large/takymu_-highresscreenshot00003-edited.jpg?1672578252",
+          "file": "dragon-in-the-castle-realtime/01_57752621.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 57752778,
+          "title": "wireframe",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/057/752/778/large/takymu_-grid.jpg?1672578633",
+          "file": "dragon-in-the-castle-realtime/02_57752778.jpg",
+          "width": 1710,
+          "height": 893
+        }
+      ]
+    },
+    {
+      "id": 13702866,
+      "title": "Magic fan realtime",
+      "slug": "magic-fan-realtime",
+      "permalink": "https://www.artstation.com/artwork/KO0lAG",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 53463244,
+          "title": "render 1",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/463/244/large/takymu_-render-0002.jpg?1662283743",
+          "file": "magic-fan-realtime/01_53463244.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53463258,
+          "title": "render 2",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/463/258/large/takymu_-render-0004.jpg?1662282384",
+          "file": "magic-fan-realtime/02_53463258.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53463267,
+          "title": "render 3",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/463/267/large/takymu_-render-0005.jpg?1662282407",
+          "file": "magic-fan-realtime/03_53463267.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53463283,
+          "title": "render 4",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/463/283/large/takymu_-render-0006.jpg?1662282426",
+          "file": "magic-fan-realtime/04_53463283.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53463324,
+          "title": "render 5",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/463/324/large/takymu_-render-0008.jpg?1662282494",
+          "file": "magic-fan-realtime/05_53463324.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53463333,
+          "title": "render 6",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/463/333/large/takymu_-render-0009.jpg?1662282508",
+          "file": "magic-fan-realtime/06_53463333.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53463723,
+          "title": "video cover",
+          "asset_type": "video",
+          "source_url": "https://cdnb.artstation.com/p/assets/videos/images/053/463/723/large/takymu_-maxresdefault.jpg?1662283564",
+          "file": "magic-fan-realtime/07_53463723.jpg",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "id": 53463989,
+          "title": "wireframe",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/463/989/large/takymu_-wireframe.jpg?1662284279",
+          "file": "magic-fan-realtime/08_53463989.jpg",
+          "width": 1685,
+          "height": 877
+        }
+      ]
+    },
+    {
+      "id": 13671935,
+      "title": "Ballista realtime animated",
+      "slug": "ballista-realtime-animated",
+      "permalink": "https://www.artstation.com/artwork/klWRgy",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 53324448,
+          "title": "render 1",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/324/448/large/takymu_-render-0008.jpg?1661948933",
+          "file": "ballista-realtime-animated/01_53324448.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53324454,
+          "title": "render 2",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/324/454/large/takymu_-render-0002.jpg?1661947221",
+          "file": "ballista-realtime-animated/02_53324454.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53324461,
+          "title": "render 3",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/324/461/large/takymu_-render-0005.jpg?1661947235",
+          "file": "ballista-realtime-animated/03_53324461.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53324479,
+          "title": "render 4",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/324/479/large/takymu_-render-0007.jpg?1661947250",
+          "file": "ballista-realtime-animated/04_53324479.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53324490,
+          "title": "render 5",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/324/490/large/takymu_-render-0009.jpg?1661947279",
+          "file": "ballista-realtime-animated/05_53324490.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53324758,
+          "title": "video cover",
+          "asset_type": "video",
+          "source_url": "https://cdna.artstation.com/p/assets/videos/images/053/324/758/large/takymu_-maxresdefault.jpg?1661947673",
+          "file": "ballista-realtime-animated/06_53324758.jpg",
+          "width": 1280,
+          "height": 720
+        },
+        {
+          "id": 53325236,
+          "title": "wireframe",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/325/236/large/takymu_-wireframe.jpg?1661948527",
+          "file": "ballista-realtime-animated/07_53325236.jpg",
+          "width": 1621,
+          "height": 828
+        }
+      ]
+    },
+    {
+      "id": 13612523,
+      "title": "Realtime axe",
+      "slug": "realtime-axe",
+      "permalink": "https://www.artstation.com/artwork/DAGeEy",
+      "medium": "Digital 3D",
+      "assets": [
+        {
+          "id": 53095753,
+          "title": "render 1",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/095/753/large/takymu_-ren2.jpg?1661410736",
+          "file": "realtime-axe/01_53095753.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53102361,
+          "title": "cover",
+          "asset_type": "cover",
+          "source_url": "https://cdnb.artstation.com/p/assets/covers/images/053/102/361/large/takymu_-takymu-thumb.jpg?1661424979",
+          "file": "realtime-axe/02_53102361.jpg",
+          "width": 1460,
+          "height": 925
+        },
+        {
+          "id": 53095788,
+          "title": "render 2",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/095/788/large/takymu_-ren3.jpg?1661410787",
+          "file": "realtime-axe/03_53095788.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53095801,
+          "title": "render 3",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/095/801/large/takymu_-ren4.jpg?1661410812",
+          "file": "realtime-axe/04_53095801.jpg",
+          "width": 1920,
+          "height": 1080
+        },
+        {
+          "id": 53053661,
+          "title": "marmoset viewer",
+          "asset_type": "marmoset",
+          "source_url": "https://cdnb.artstation.com/p/assets/marmosets/images/053/053/661/large/takymu_-mview-image20220824-18207-o98pin.jpg?1661308493",
+          "file": "realtime-axe/05_53053661.jpg",
+          "width": 768,
+          "height": 400
+        },
+        {
+          "id": 53053110,
+          "title": "wireframe",
+          "asset_type": "image",
+          "source_url": "https://cdna.artstation.com/p/assets/images/images/053/053/110/large/takymu_-wireframe.jpg?1661306712",
+          "file": "realtime-axe/06_53053110.jpg",
+          "width": 1844,
+          "height": 836
+        },
+        {
+          "id": 53054039,
+          "title": "maps",
+          "asset_type": "image",
+          "source_url": "https://cdnb.artstation.com/p/assets/images/images/053/054/039/large/takymu_-maps-compilation.jpg?1661309638",
+          "file": "realtime-axe/07_53054039.jpg",
+          "width": 1480,
+          "height": 772
+        }
+      ]
+    }
+  ],
+  "image_count": 47
+}
