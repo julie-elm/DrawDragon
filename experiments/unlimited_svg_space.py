@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import re
 import time
 from pathlib import Path
@@ -11,6 +12,17 @@ from gradio_client import Client
 
 SPACE_ID = "akhaliq/Unlimited-SVG-ZeroGPU"
 SPACE_URL = "https://akhaliq-unlimited-svg-zerogpu.hf.space"
+
+
+def load_hf_token() -> str | None:
+    token = os.getenv("HF_TOKEN", "").strip()
+    env_file = Path(__file__).resolve().parent / ".env"
+    if not token and env_file.is_file():
+        for line in env_file.read_text(encoding="utf-8").splitlines():
+            if line.startswith("HF_TOKEN="):
+                token = line.split("=", 1)[1].strip()
+                break
+    return token or None
 
 
 def main() -> None:
@@ -33,7 +45,7 @@ def main() -> None:
         response.raise_for_status()
         uploaded_path = response.json()["path"]
 
-    client = Client(SPACE_ID, verbose=False)
+    client = Client(SPACE_ID, token=load_hf_token(), verbose=False)
     raw = ""
     events = []
     match = None
