@@ -1,0 +1,18 @@
+{
+  "backend": "pollinations-flux.2-klein-4b",
+  "requested_resolution": [
+    768,
+    512
+  ],
+  "images": [
+    {
+      "input": "test_photos\\03_mountain.jpg",
+      "output": "experiments\\outputs\\vector_pipeline\\03_mountain_cloud.jpg",
+      "output_resolution": [
+        1024,
+        688
+      ],
+      "generation_seconds": 8.567
+    }
+  ]
+}

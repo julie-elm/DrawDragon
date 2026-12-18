@@ -1,0 +1,9 @@
+{
+  "vectorization_seconds": 0.169,
+  "svg_bytes": 24761,
+  "input_resolution": [
+    1024,
+    688
+  ],
+  "output": "experiments\\outputs\\vector_pipeline_extract\\overlay.jpg"
+}
