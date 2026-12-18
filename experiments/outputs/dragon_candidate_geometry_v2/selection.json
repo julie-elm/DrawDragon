@@ -1,0 +1,160 @@
+{
+  "model": "deterministic-geometry-v2",
+  "selection": {
+    "body_ids": [
+      1
+    ],
+    "neck_head_ids": [],
+    "left_wing_ids": [
+      4,
+      9,
+      12,
+      17,
+      24
+    ],
+    "right_wing_ids": [
+      21
+    ],
+    "tail_ids": [],
+    "new_strokes": [
+      {
+        "role": "derived_wing_envelope",
+        "points": [
+          [
+            0.36816,
+            0.42899
+          ],
+          [
+            0.47461,
+            0.20351
+          ],
+          [
+            0.55859,
+            0.13177
+          ],
+          [
+            0.58203,
+            0.12006
+          ],
+          [
+            0.58398,
+            0.12299
+          ],
+          [
+            0.61523,
+            0.19766
+          ],
+          [
+            0.5918,
+            0.25329
+          ],
+          [
+            0.58203,
+            0.26794
+          ],
+          [
+            0.4248,
+            0.44656
+          ],
+          [
+            0.38281,
+            0.44802
+          ],
+          [
+            0.37402,
+            0.44217
+          ],
+          [
+            0.37207,
+            0.4407
+          ],
+          [
+            0.36816,
+            0.42899
+          ]
+        ]
+      },
+      {
+        "role": "wing_joint",
+        "points": [
+          [
+            0.4834,
+            0.48023
+          ],
+          [
+            0.4248,
+            0.44656
+          ]
+        ]
+      },
+      {
+        "role": "wing_joint",
+        "points": [
+          [
+            0.66699,
+            0.52709
+          ],
+          [
+            0.73438,
+            0.45974
+          ]
+        ]
+      },
+      {
+        "role": "connector",
+        "points": [
+          [
+            0.4834,
+            0.48023
+          ],
+          [
+            0.5384,
+            0.42523
+          ]
+        ]
+      },
+      {
+        "role": "connector",
+        "points": [
+          [
+            0.5384,
+            0.42523
+          ],
+          [
+            0.5584,
+            0.43523
+          ]
+        ]
+      },
+      {
+        "role": "horn",
+        "points": [
+          [
+            0.5234,
+            0.44023
+          ],
+          [
+            0.5334,
+            0.39522999999999997
+          ]
+        ]
+      },
+      {
+        "role": "eye",
+        "points": [
+          [
+            0.5304,
+            0.43023
+          ],
+          [
+            0.5334,
+            0.43023
+          ]
+        ]
+      }
+    ],
+    "explanation": "Geometry v2: body from the longest lower path, a wing envelope derived from real cloud points, a simple right diagonal and small head details at the central summit.",
+    "confidence": 0.5
+  },
+  "raw_response": null
+}

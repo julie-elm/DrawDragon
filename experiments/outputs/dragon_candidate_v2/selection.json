@@ -1,0 +1,73 @@
+{
+  "model": "openai/gpt-6.2-sol",
+  "elapsed_seconds": 15.382,
+  "selection": {
+    "body_ids": [
+      1
+    ],
+    "neck_head_ids": [
+      29
+    ],
+    "left_wing_ids": [
+      24
+    ],
+    "right_wing_ids": [
+      21
+    ],
+    "tail_ids": [
+      1
+    ],
+    "new_strokes": [
+      {
+        "role": "wing_joint",
+        "points": [
+          [
+            0.377,
+            0.439
+          ],
+          [
+            0.385,
+            0.486
+          ],
+          [
+            0.392,
+            0.529
+          ]
+        ]
+      },
+      {
+        "role": "wing_joint",
+        "points": [
+          [
+            0.734,
+            0.458
+          ],
+          [
+            0.724,
+            0.509
+          ],
+          [
+            0.714,
+            0.556
+          ]
+        ]
+      },
+      {
+        "role": "eye",
+        "points": [
+          [
+            0.971,
+            0.484
+          ],
+          [
+            0.974,
+            0.483
+          ]
+        ]
+      }
+    ],
+    "explanation": "Use the upper skyline of path 1, not its lower return edges: the central ridge is the spine, the far-left descent is the tail, and the steep right rise carries the head against path 29. Path 24 forms the scalloped left wing edge, while path 21 reads as a narrow swept-back right wing spar. Both join the skyline rather than the foreground trees.",
+    "confidence": 0.64
+  },
+  "raw_response": "{\n  \"body_ids\": [1],\n  \"neck_head_ids\": [29],\n  \"left_wing_ids\": [24],\n  \"right_wing_ids\": [21],\n  \"tail_ids\": [1],\n  \"new_strokes\": [\n    {\"role\": \"wing_joint\", \"points\": [[0.377, 0.439], [0.385, 0.486], [0.392, 0.529]]},\n    {\"role\": \"wing_joint\", \"points\": [[0.734, 0.458], [0.724, 0.509], [0.714, 0.556]]},\n    {\"role\": \"eye\", \"points\": [[0.971, 0.484], [0.974, 0.483]]}\n  ],\n  \"explanation\": \"Use the upper skyline of path 1, not its lower return edges: the central ridge is the spine, the far-left descent is the tail, and the steep right rise carries the head against path 29. Path 24 forms the scalloped left wing edge, while path 21 reads as a narrow swept-back right wing spar. Both join the skyline rather than the foreground trees.\",\n  \"confidence\": 0.64\n}"
+}

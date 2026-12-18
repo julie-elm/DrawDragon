@@ -1,0 +1,93 @@
+{
+  "model": "deterministic-geometry-v1",
+  "selection": {
+    "body_ids": [
+      1
+    ],
+    "neck_head_ids": [],
+    "left_wing_ids": [
+      4,
+      6,
+      8,
+      9,
+      11,
+      12,
+      17,
+      24
+    ],
+    "right_wing_ids": [
+      5
+    ],
+    "tail_ids": [],
+    "new_strokes": [
+      {
+        "role": "wing_joint",
+        "points": [
+          [
+            0.4834,
+            0.48023
+          ],
+          [
+            0.4248,
+            0.44656
+          ]
+        ]
+      },
+      {
+        "role": "wing_joint",
+        "points": [
+          [
+            0.66699,
+            0.52709
+          ],
+          [
+            0.65332,
+            0.1918
+          ]
+        ]
+      },
+      {
+        "role": "connector",
+        "points": [
+          [
+            0.4834,
+            0.48023
+          ],
+          [
+            0.5184,
+            0.43523
+          ]
+        ]
+      },
+      {
+        "role": "horn",
+        "points": [
+          [
+            0.5084,
+            0.44823
+          ],
+          [
+            0.5234,
+            0.41523
+          ]
+        ]
+      },
+      {
+        "role": "eye",
+        "points": [
+          [
+            0.5144,
+            0.44223
+          ],
+          [
+            0.5174,
+            0.44223
+          ]
+        ]
+      }
+    ],
+    "explanation": "Geometry baseline: longest lower contour as body, upper cloud cluster and right diagonal as wings, small head details at the nearest central summit.",
+    "confidence": 0.5
+  },
+  "raw_response": null
+}

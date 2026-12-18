@@ -1,0 +1,95 @@
+{
+  "model": "openai/gpt-5.4-nano",
+  "elapsed_seconds": 8.979,
+  "selection": {
+    "body_ids": [
+      1,
+      41
+    ],
+    "neck_head_ids": [
+      12,
+      14,
+      15,
+      16
+    ],
+    "left_wing_ids": [
+      44
+    ],
+    "right_wing_ids": [
+      17,
+      48,
+      50
+    ],
+    "tail_ids": [],
+    "new_strokes": [
+      {
+        "role": "connector",
+        "points": [
+          [
+            0.62,
+            0.53
+          ],
+          [
+            0.58,
+            0.55
+          ]
+        ]
+      },
+      {
+        "role": "connector",
+        "points": [
+          [
+            0.58,
+            0.55
+          ],
+          [
+            0.54,
+            0.57
+          ]
+        ]
+      },
+      {
+        "role": "eye",
+        "points": [
+          [
+            0.59,
+            0.23
+          ],
+          [
+            0.6,
+            0.23
+          ]
+        ]
+      },
+      {
+        "role": "horn",
+        "points": [
+          [
+            0.6,
+            0.22
+          ],
+          [
+            0.61,
+            0.2
+          ]
+        ]
+      },
+      {
+        "role": "claw",
+        "points": [
+          [
+            0.69,
+            0.37
+          ],
+          [
+            0.7,
+            0.38
+          ]
+        ]
+      }
+    ],
+    "explanation": "Use the mountain ridge contours (1 and 41) as the dragon’s body/spine, attach a head/neck cluster from the upper ridge fragments (12, 14, 15, 16), and repurpose the large sky/mist contour (44) plus the mid-sky contour group (17, 48, 50) as wings. Add a small eye and horn near the head cluster and a minor connector/claw to improve the silhouette continuity.",
+    "confidence": 0.43
+  },
+  "raw_response": "{\n  \"body_ids\": [1, 41],\n  \"neck_head_ids\": [12, 14, 15, 16],\n  \"left_wing_ids\": [44],\n  \"right_wing_ids\": [17, 48, 50],\n  \"tail_ids\": [],\n  \"new_strokes\": [\n    {\n      \"role\": \"connector\",\n      \"points\": [[0.62, 0.53], [0.58, 0.55]]\n    },\n    {\n      \"role\": \"connector\",\n      \"points\": [[0.58, 0.55], [0.54, 0.57]]\n    },\n    {\n      \"role\": \"eye\",\n      \"points\": [[0.59, 0.23], [0.60, 0.23]]\n    },\n    {\n      \"role\": \"horn\",\n      \"points\": [[0.60, 0.22], [0.61, 0.20]]\n    },\n    {\n      \"role\": \"claw\",\n      \"points\": [[0.69, 0.37], [0.70, 0.38]]\n    }\n  ],\n  \"explanation\": \"Use the mountain ridge contours (1 and 41) as the dragon’s body/spine, attach a head/neck cluster from the upper ridge fragments (12, 14, 15, 16), and repurpose the large sky/mist contour (44) plus the mid-sky contour group (17, 48, 50) as wings. Add a small eye and horn near the head cluster and a minor connector/claw to improve the silhouette continuity.\",\n  \"confidence\": 0.43\n}"
+}
