@@ -1,0 +1,500 @@
+{
+  "image_count": 55,
+  "items": [
+    {
+      "project": "the-apotheosis-of-machines",
+      "asset_id": "102877520",
+      "image": "references\\artist\\artstation\\the-apotheosis-of-machines\\01_102877520.jpg",
+      "analysis_dir": "references\\analysis\\contours\\the-apotheosis-of-machines\\102877520",
+      "selected_paths": 80,
+      "raw_contours": 1431,
+      "min_length": 58.74419120219463
+    },
+    {
+      "project": "the-apotheosis-of-machines",
+      "asset_id": "102877717",
+      "image": "references\\artist\\artstation\\the-apotheosis-of-machines\\02_102877717.webp",
+      "analysis_dir": "references\\analysis\\contours\\the-apotheosis-of-machines\\102877717",
+      "selected_paths": 80,
+      "raw_contours": 1261,
+      "min_length": 74.4351422380585
+    },
+    {
+      "project": "the-apotheosis-of-machines",
+      "asset_id": "102877719",
+      "image": "references\\artist\\artstation\\the-apotheosis-of-machines\\03_102877719.webp",
+      "analysis_dir": "references\\analysis\\contours\\the-apotheosis-of-machines\\102877719",
+      "selected_paths": 80,
+      "raw_contours": 2242,
+      "min_length": 87.47670775697952
+    },
+    {
+      "project": "the-apotheosis-of-machines",
+      "asset_id": "102877724",
+      "image": "references\\artist\\artstation\\the-apotheosis-of-machines\\04_102877724.webp",
+      "analysis_dir": "references\\analysis\\contours\\the-apotheosis-of-machines\\102877724",
+      "selected_paths": 80,
+      "raw_contours": 2005,
+      "min_length": 84.08590845082188
+    },
+    {
+      "project": "the-apotheosis-of-machines",
+      "asset_id": "102877760",
+      "image": "references\\artist\\artstation\\the-apotheosis-of-machines\\05_102877760.webp",
+      "analysis_dir": "references\\analysis\\contours\\the-apotheosis-of-machines\\102877760",
+      "selected_paths": 80,
+      "raw_contours": 2055,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "space-and-dragons",
+      "asset_id": "74355701",
+      "image": "references\\artist\\artstation\\space-and-dragons\\01_74355701.jpg",
+      "analysis_dir": "references\\analysis\\contours\\space-and-dragons\\74355701",
+      "selected_paths": 50,
+      "raw_contours": 280,
+      "min_length": 58.74419120219463
+    },
+    {
+      "project": "space-and-dragons",
+      "asset_id": "74355771",
+      "image": "references\\artist\\artstation\\space-and-dragons\\02_74355771.jpg",
+      "analysis_dir": "references\\analysis\\contours\\space-and-dragons\\74355771",
+      "selected_paths": 80,
+      "raw_contours": 482,
+      "min_length": 34.27512217337817
+    },
+    {
+      "project": "infernal-dragon-2",
+      "asset_id": "64951955",
+      "image": "references\\artist\\artstation\\infernal-dragon-2\\01_64951955.jpg",
+      "analysis_dir": "references\\analysis\\contours\\infernal-dragon-2\\64951955",
+      "selected_paths": 80,
+      "raw_contours": 677,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "infernal-dragon-2",
+      "asset_id": "64952337",
+      "image": "references\\artist\\artstation\\infernal-dragon-2\\02_64952337.jpg",
+      "analysis_dir": "references\\analysis\\contours\\infernal-dragon-2\\64952337",
+      "selected_paths": 80,
+      "raw_contours": 959,
+      "min_length": 84.48277457564944
+    },
+    {
+      "project": "infernal-dragon-2",
+      "asset_id": "64951975",
+      "image": "references\\artist\\artstation\\infernal-dragon-2\\03_64951975.jpg",
+      "analysis_dir": "references\\analysis\\contours\\infernal-dragon-2\\64951975",
+      "selected_paths": 80,
+      "raw_contours": 1815,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "infernal-dragon-2",
+      "asset_id": "64952020",
+      "image": "references\\artist\\artstation\\infernal-dragon-2\\04_64952020.jpg",
+      "analysis_dir": "references\\analysis\\contours\\infernal-dragon-2\\64952020",
+      "selected_paths": 80,
+      "raw_contours": 1169,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "infernal-dragon-2",
+      "asset_id": "64952034",
+      "image": "references\\artist\\artstation\\infernal-dragon-2\\05_64952034.jpg",
+      "analysis_dir": "references\\analysis\\contours\\infernal-dragon-2\\64952034",
+      "selected_paths": 80,
+      "raw_contours": 828,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "infernal-dragon-2",
+      "asset_id": "64952067",
+      "image": "references\\artist\\artstation\\infernal-dragon-2\\06_64952067.jpg",
+      "analysis_dir": "references\\analysis\\contours\\infernal-dragon-2\\64952067",
+      "selected_paths": 80,
+      "raw_contours": 5869,
+      "min_length": 83.97333862601867
+    },
+    {
+      "project": "infernal-dragon-2",
+      "asset_id": "64952073",
+      "image": "references\\artist\\artstation\\infernal-dragon-2\\07_64952073.jpg",
+      "analysis_dir": "references\\analysis\\contours\\infernal-dragon-2\\64952073",
+      "selected_paths": 56,
+      "raw_contours": 490,
+      "min_length": 83.3236004982982
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62465649",
+      "image": "references\\artist\\artstation\\researcher-49\\01_62465649.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62465649",
+      "selected_paths": 76,
+      "raw_contours": 331,
+      "min_length": 83.44824503846681
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62492919",
+      "image": "references\\artist\\artstation\\researcher-49\\02_62492919.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62492919",
+      "selected_paths": 80,
+      "raw_contours": 340,
+      "min_length": 95.6278871459576
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62426699",
+      "image": "references\\artist\\artstation\\researcher-49\\03_62426699.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62426699",
+      "selected_paths": 80,
+      "raw_contours": 343,
+      "min_length": 83.44824503846681
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62465904",
+      "image": "references\\artist\\artstation\\researcher-49\\04_62465904.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62465904",
+      "selected_paths": 46,
+      "raw_contours": 73,
+      "min_length": 83.44824503846681
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62426861",
+      "image": "references\\artist\\artstation\\researcher-49\\05_62426861.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62426861",
+      "selected_paths": 80,
+      "raw_contours": 281,
+      "min_length": 83.44824503846681
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62427668",
+      "image": "references\\artist\\artstation\\researcher-49\\06_62427668.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62427668",
+      "selected_paths": 80,
+      "raw_contours": 2110,
+      "min_length": 73.04418388893123
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62427804",
+      "image": "references\\artist\\artstation\\researcher-49\\07_62427804.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62427804",
+      "selected_paths": 80,
+      "raw_contours": 2178,
+      "min_length": 69.80374775038945
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62427819",
+      "image": "references\\artist\\artstation\\researcher-49\\08_62427819.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62427819",
+      "selected_paths": 80,
+      "raw_contours": 4253,
+      "min_length": 59.35322063713139
+    },
+    {
+      "project": "researcher-49",
+      "asset_id": "62427907",
+      "image": "references\\artist\\artstation\\researcher-49\\09_62427907.jpg",
+      "analysis_dir": "references\\analysis\\contours\\researcher-49\\62427907",
+      "selected_paths": 80,
+      "raw_contours": 349,
+      "min_length": 73.23265938090738
+    },
+    {
+      "project": "dragon-in-the-castle-realtime",
+      "asset_id": "57752621",
+      "image": "references\\artist\\artstation\\dragon-in-the-castle-realtime\\01_57752621.jpg",
+      "analysis_dir": "references\\analysis\\contours\\dragon-in-the-castle-realtime\\57752621",
+      "selected_paths": 80,
+      "raw_contours": 271,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "dragon-in-the-castle-realtime",
+      "asset_id": "57752778",
+      "image": "references\\artist\\artstation\\dragon-in-the-castle-realtime\\02_57752778.jpg",
+      "analysis_dir": "references\\analysis\\contours\\dragon-in-the-castle-realtime\\57752778",
+      "selected_paths": 80,
+      "raw_contours": 10359,
+      "min_length": 77.16526679795776
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463244",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\01_53463244.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463244",
+      "selected_paths": 80,
+      "raw_contours": 1573,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463258",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\02_53463258.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463258",
+      "selected_paths": 80,
+      "raw_contours": 706,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463267",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\03_53463267.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463267",
+      "selected_paths": 80,
+      "raw_contours": 1334,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463283",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\04_53463283.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463283",
+      "selected_paths": 80,
+      "raw_contours": 1643,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463324",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\05_53463324.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463324",
+      "selected_paths": 80,
+      "raw_contours": 1177,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463333",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\06_53463333.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463333",
+      "selected_paths": 80,
+      "raw_contours": 720,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463723",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\07_53463723.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463723",
+      "selected_paths": 80,
+      "raw_contours": 316,
+      "min_length": 58.74419120219463
+    },
+    {
+      "project": "magic-fan-realtime",
+      "asset_id": "53463989",
+      "image": "references\\artist\\artstation\\magic-fan-realtime\\08_53463989.jpg",
+      "analysis_dir": "references\\analysis\\contours\\magic-fan-realtime\\53463989",
+      "selected_paths": 80,
+      "raw_contours": 3203,
+      "min_length": 75.98267170875212
+    },
+    {
+      "project": "ballista-realtime-animated",
+      "asset_id": "53324448",
+      "image": "references\\artist\\artstation\\ballista-realtime-animated\\01_53324448.jpg",
+      "analysis_dir": "references\\analysis\\contours\\ballista-realtime-animated\\53324448",
+      "selected_paths": 80,
+      "raw_contours": 815,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "ballista-realtime-animated",
+      "asset_id": "53324454",
+      "image": "references\\artist\\artstation\\ballista-realtime-animated\\02_53324454.jpg",
+      "analysis_dir": "references\\analysis\\contours\\ballista-realtime-animated\\53324454",
+      "selected_paths": 80,
+      "raw_contours": 582,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "ballista-realtime-animated",
+      "asset_id": "53324461",
+      "image": "references\\artist\\artstation\\ballista-realtime-animated\\03_53324461.jpg",
+      "analysis_dir": "references\\analysis\\contours\\ballista-realtime-animated\\53324461",
+      "selected_paths": 80,
+      "raw_contours": 554,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "ballista-realtime-animated",
+      "asset_id": "53324479",
+      "image": "references\\artist\\artstation\\ballista-realtime-animated\\04_53324479.jpg",
+      "analysis_dir": "references\\analysis\\contours\\ballista-realtime-animated\\53324479",
+      "selected_paths": 80,
+      "raw_contours": 467,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "ballista-realtime-animated",
+      "asset_id": "53324490",
+      "image": "references\\artist\\artstation\\ballista-realtime-animated\\05_53324490.jpg",
+      "analysis_dir": "references\\analysis\\contours\\ballista-realtime-animated\\53324490",
+      "selected_paths": 80,
+      "raw_contours": 551,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "ballista-realtime-animated",
+      "asset_id": "53324758",
+      "image": "references\\artist\\artstation\\ballista-realtime-animated\\06_53324758.jpg",
+      "analysis_dir": "references\\analysis\\contours\\ballista-realtime-animated\\53324758",
+      "selected_paths": 80,
+      "raw_contours": 397,
+      "min_length": 58.74419120219463
+    },
+    {
+      "project": "ballista-realtime-animated",
+      "asset_id": "53325236",
+      "image": "references\\artist\\artstation\\ballista-realtime-animated\\07_53325236.jpg",
+      "analysis_dir": "references\\analysis\\contours\\ballista-realtime-animated\\53325236",
+      "selected_paths": 80,
+      "raw_contours": 1122,
+      "min_length": 72.8090653696365
+    },
+    {
+      "project": "realtime-axe",
+      "asset_id": "53095753",
+      "image": "references\\artist\\artstation\\realtime-axe\\01_53095753.jpg",
+      "analysis_dir": "references\\analysis\\contours\\realtime-axe\\53095753",
+      "selected_paths": 80,
+      "raw_contours": 431,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "realtime-axe",
+      "asset_id": "53102361",
+      "image": "references\\artist\\artstation\\realtime-axe\\02_53102361.jpg",
+      "analysis_dir": "references\\analysis\\contours\\realtime-axe\\53102361",
+      "selected_paths": 80,
+      "raw_contours": 638,
+      "min_length": 69.1343619338459
+    },
+    {
+      "project": "realtime-axe",
+      "asset_id": "53095788",
+      "image": "references\\artist\\artstation\\realtime-axe\\03_53095788.jpg",
+      "analysis_dir": "references\\analysis\\contours\\realtime-axe\\53095788",
+      "selected_paths": 80,
+      "raw_contours": 611,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "realtime-axe",
+      "asset_id": "53095801",
+      "image": "references\\artist\\artstation\\realtime-axe\\04_53095801.jpg",
+      "analysis_dir": "references\\analysis\\contours\\realtime-axe\\53095801",
+      "selected_paths": 80,
+      "raw_contours": 544,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "realtime-axe",
+      "asset_id": "53053661",
+      "image": "references\\artist\\artstation\\realtime-axe\\05_53053661.jpg",
+      "analysis_dir": "references\\analysis\\contours\\realtime-axe\\53053661",
+      "selected_paths": 13,
+      "raw_contours": 48,
+      "min_length": 34.63695136700111
+    },
+    {
+      "project": "realtime-axe",
+      "asset_id": "53053110",
+      "image": "references\\artist\\artstation\\realtime-axe\\06_53053110.jpg",
+      "analysis_dir": "references\\analysis\\contours\\realtime-axe\\53053110",
+      "selected_paths": 80,
+      "raw_contours": 3573,
+      "min_length": 80.98624080669506
+    },
+    {
+      "project": "realtime-axe",
+      "asset_id": "53054039",
+      "image": "references\\artist\\artstation\\realtime-axe\\07_53054039.jpg",
+      "analysis_dir": "references\\analysis\\contours\\realtime-axe\\53054039",
+      "selected_paths": 80,
+      "raw_contours": 1393,
+      "min_length": 66.76986146458594
+    },
+    {
+      "project": "messenger",
+      "asset_id": "photo_2023-12-14_12-57-53",
+      "image": "references\\artist\\messenger\\photo_2023-12-14_12-57-53.jpg",
+      "analysis_dir": "references\\analysis\\contours\\messenger\\photo_2023-12-14_12-57-53",
+      "selected_paths": 80,
+      "raw_contours": 287,
+      "min_length": 57.3330620148619
+    },
+    {
+      "project": "messenger",
+      "asset_id": "photo_2023-12-14_12-57-54",
+      "image": "references\\artist\\messenger\\photo_2023-12-14_12-57-54.jpg",
+      "analysis_dir": "references\\analysis\\contours\\messenger\\photo_2023-12-14_12-57-54",
+      "selected_paths": 80,
+      "raw_contours": 255,
+      "min_length": 60.93506051527314
+    },
+    {
+      "project": "messenger",
+      "asset_id": "photo_2023-12-14_12-57-55",
+      "image": "references\\artist\\messenger\\photo_2023-12-14_12-57-55.jpg",
+      "analysis_dir": "references\\analysis\\contours\\messenger\\photo_2023-12-14_12-57-55",
+      "selected_paths": 80,
+      "raw_contours": 294,
+      "min_length": 58.74419120219463
+    },
+    {
+      "project": "messenger",
+      "asset_id": "photo_2026-12-18_13-48-51",
+      "image": "references\\artist\\messenger\\photo_2026-12-18_13-48-51.jpg",
+      "analysis_dir": "references\\analysis\\contours\\messenger\\photo_2026-12-18_13-48-51",
+      "selected_paths": 80,
+      "raw_contours": 210,
+      "min_length": 58.76381199343691
+    },
+    {
+      "project": "messenger",
+      "asset_id": "photo_2026-12-18_19-25-05",
+      "image": "references\\artist\\messenger\\photo_2026-12-18_19-25-05.jpg",
+      "analysis_dir": "references\\analysis\\contours\\messenger\\photo_2026-12-18_19-25-05",
+      "selected_paths": 80,
+      "raw_contours": 249,
+      "min_length": 60.82684933481267
+    },
+    {
+      "project": "manual",
+      "asset_id": "takymu_-highresscreenshot00003-edited",
+      "image": "references\\artist\\artstation\\manual\\takymu_-highresscreenshot00003-edited.jpg",
+      "analysis_dir": "references\\analysis\\contours\\manual\\takymu_-highresscreenshot00003-edited",
+      "selected_paths": 80,
+      "raw_contours": 271,
+      "min_length": 88.11628680329193
+    },
+    {
+      "project": "manual",
+      "asset_id": "takymu_-r1",
+      "image": "references\\artist\\artstation\\manual\\takymu_-r1.jpg",
+      "analysis_dir": "references\\analysis\\contours\\manual\\takymu_-r1",
+      "selected_paths": 76,
+      "raw_contours": 331,
+      "min_length": 83.44824503846681
+    },
+    {
+      "project": "manual",
+      "asset_id": "takymu_-r2",
+      "image": "references\\artist\\artstation\\manual\\takymu_-r2.jpg",
+      "analysis_dir": "references\\analysis\\contours\\manual\\takymu_-r2",
+      "selected_paths": 80,
+      "raw_contours": 677,
+      "min_length": 88.11628680329193
+    }
+  ]
+}

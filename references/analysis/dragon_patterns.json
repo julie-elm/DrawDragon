@@ -1,0 +1,56 @@
+{
+  "version": "0.1",
+  "purpose": "Candidate selection and constrained completion of dragons from source-image contours",
+  "principles": [
+    "Reuse meaningful source contours as the primary anatomy",
+    "Score the complete spatial combination instead of independent parts",
+    "Add only explanatory strokes and connectors",
+    "Do not generate a standalone body, full scales or a new background"
+  ],
+  "features": {
+    "body": {
+      "candidate": "long_open_path_or_connected_chain",
+      "preferred": "elongated curved spine with coherent neck and tail directions",
+      "source_examples": ["researcher-49/62465649#path-29"]
+    },
+    "tail": {
+      "candidate": "long_curved_path",
+      "preferred": "continuation of the spine with taper, S-curve, fan or forked ending",
+      "source_examples": ["infernal-dragon-2/64951955#path-60"]
+    },
+    "head_and_horns": {
+      "candidate": "angular_protrusions_near_neck_endpoint",
+      "preferred": "small head relative to wings, repeated horn or dorsal-spine rhythm",
+      "source_examples": ["researcher-49/62465649#path-4", "researcher-49/62465649#path-5"]
+    },
+    "membrane_wing": {
+      "candidate": "large_outer_arc_with_radial_branches",
+      "preferred": "visible joint and several radial connectors toward the outer edge",
+      "allowed_additions": ["short radial connectors", "joint completion", "edge continuation"]
+    },
+    "feather_wing": {
+      "candidate": "cluster_of_elongated_paths",
+      "preferred": "similar orientation, repeated spacing and a shared wing envelope",
+      "source_examples": ["messenger/photo_2026-12-18_13-48-51#path-26", "messenger/photo_2026-12-18_13-48-51#path-27", "messenger/photo_2026-12-18_13-48-51#path-28"],
+      "allowed_additions": ["small number of missing feather segments in the established direction"]
+    },
+    "texture": {
+      "candidate": "small_repeated_contours_following_body_form",
+      "preferred": "sparse rhythm and direction over exact replication",
+      "allowed_additions": ["small local groups of hatching or scales only when needed for style"]
+    }
+  },
+  "combination_checks": [
+    "neck connects to the body",
+    "tail continues the spine direction",
+    "wings attach near the body rather than floating independently",
+    "head and horns are spatially related to the neck",
+    "new strokes are subordinate to reused source contours"
+  ],
+  "negative_patterns": [
+    "complete detailed dragon pasted over the image",
+    "independent compact oval body",
+    "full-body scales or dense texture everywhere",
+    "copied reference composition or palette without considering the source image"
+  ]
+}

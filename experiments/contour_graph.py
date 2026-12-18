@@ -67,10 +67,13 @@ def main() -> None:
     for index, (length, contour) in enumerate(candidates, start=1):
         x, y, box_width, box_height = cv2.boundingRect(contour)
         center_x, center_y = centroid(contour)
+        endpoint_distance = float(np.linalg.norm(contour[0][0] - contour[-1][0]))
         paths.append({
             "id": index,
             "points": normalized_points(contour, width, height),
+            "segment_count": len(contour),
             "length_pixels": round(length, 2),
+            "endpoint_distance_pixels": round(endpoint_distance, 2),
             "bbox": [x, y, box_width, box_height],
             "centroid": [round(center_x, 2), round(center_y, 2)],
             "neighbors": [],
