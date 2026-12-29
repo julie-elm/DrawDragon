@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="683" viewBox="0 0 1024 683"
+     fill="none" stroke="#e1d8d1" stroke-linecap="round" stroke-linejoin="round">
+  <g id="edges" stroke-width="2.1" opacity=".8">
+    <polyline id="eye" points="317,331 351,317 389,319 414,336 389,351 351,354 321,342"/>
+    <polyline id="brow" points="299,294 322,305 354,282 409,263 446,282"/>
+    <polyline id="horn" points="391,272 343,231 279,201 366,179 433,213 438,267"/>
+    <polyline id="ear" points="369,307 309,303 248,275 178,293 228,333 291,347" data-radius="8"/>
+    <polyline id="nose" points="462,281 614,237 709,280 713,304"/>
+    <polyline id="jaw" points="709,302 572,350 453,290"/>
+    <polyline id="teeth" points="706,311 574,357" data-radius="5"/>
+    <polyline id="lip" points="674,343 581,382 519,402 451,412"/>
+    <polyline id="cheek" points="338,373 382,396 470,379 502,365" data-radius="8"/>
+    <polyline id="scales" points="488,401 520,424 597,403 707,468" opacity=".6"/>
+  </g>
+  <g id="pencil" stroke-width="2.7" opacity=".95">
+    <g stroke="#0c1016" stroke-width="5.5" opacity=".78">
+      <path d="M253 303 Q305 315 328 330 Q366 306 419 334 L449 310
+               M339 350 Q362 368 410 343 Q464 363 534 368 L586 358
+               M701 314 L678 334 Q603 383 521 390 L422 402
+               M435 286 L477 262 M452 275 L437 234 L475 269"/>
+    </g>
+    <path d="M297 312 Q355 329 397 338 L429 338 Q395 321 368 319 Z"
+          fill="#13141a" stroke="#cecbc2" stroke-width="1.25"/>
+    <path d="M331 330 Q361 378 409 339 M305 310 Q379 292 423 331 M385 354 L413 342
+             M436 293 L472 280 L447 271 M422 289 L454 300"/>
+    <path d="M356 325 Q367 361 378 333 Q367 341 356 325 Z" fill="#dfd5c6" stroke-width=".6"/>
+    <path d="M335 288 L220 236 L163 214 Q232 207 294 235 L351 257 M273 199 L242 164 L315 187
+             M277 277 L196 289 L253 314 M328 354 Q303 371 265 372 Q299 383 342 376"/>
+    <path d="M417 301 L452 275 L437 234 L475 269 M507 266 L527 243 L548 255
+             M603 239 L626 223 L625 243 M671 266 L700 240 L691 276"/>
+    <path d="M655 280 Q673 267 689 284 Q674 277 666 292 Z" fill="#10131a" stroke-width="1.55"/>
+    <path d="M699 314 L687 334 Q605 380 528 389 L414 402 Q390 402 371 389
+             M551 368 L492 371 L423 343 M449 411 L484 424 L563 408 L644 367 M566 355 L530 357"/>
+    <path d="M675 319 L672 336 L663 324 M641 331 L635 349 L626 338 M600 345 L593 363 L583 352"
+          stroke-width="1.3" fill="#bcb8b5"/>
+    <path d="M236 226 L280 237 M250 230 L296 245 M250 232 L263 240 M253 231 L272 244 M273 238 L283 245 M258 184 L276 194 M400 371 L461 382 M321 313 L302 315 M312 384 L351 377 M370 286 L329 263
+             M431 292 L459 311 M507 398 L551 391 M685 284 L669 292" stroke-width="1.25"/>
+  </g>
+</svg>

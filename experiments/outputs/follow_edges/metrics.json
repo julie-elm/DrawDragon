@@ -1,0 +1,42 @@
+{
+  "flight": {
+    "near_edge_pct": 30.4,
+    "shifted_median_pct": 25.9,
+    "shifted_max_pct": 29.7,
+    "refitted_agreement_pct": 90.7,
+    "fixed_agreement_pct": 46.9
+  },
+  "wing": {
+    "near_edge_pct": 55.2,
+    "shifted_median_pct": 34.7,
+    "shifted_max_pct": 40.7,
+    "refitted_agreement_pct": 91.7,
+    "fixed_agreement_pct": 46.5
+  },
+  "mountain": {
+    "near_edge_pct": 53.9,
+    "shifted_median_pct": 29.5,
+    "shifted_max_pct": 37.2,
+    "refitted_agreement_pct": 94.0,
+    "fixed_agreement_pct": 46.9
+  },
+  "coffee": {
+    "near_edge_pct": 64.6,
+    "shifted_median_pct": 56.2,
+    "shifted_max_pct": 64.7,
+    "refitted_agreement_pct": 81.2,
+    "fixed_agreement_pct": 43.0
+  },
+  "circuit": {
+    "near_edge_pct": 77.6,
+    "shifted_median_pct": 69.7,
+    "shifted_max_pct": 76.1,
+    "refitted_agreement_pct": 79.7,
+    "fixed_agreement_pct": 50.5
+  },
+  "previous": {
+    "near_edge_pct": 31.2,
+    "shifted_median_pct": 29.4,
+    "shifted_max_pct": 36.1
+  }
+}

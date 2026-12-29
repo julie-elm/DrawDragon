@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrawDragon · Дракон в контурах</title>
+<style>
+  * { box-sizing: border-box }
+  body { margin: 0; color: #24292c; background: #f5f3ed; font: 16px/1.45 "Segoe UI", sans-serif }
+  main { width: min(1120px, 96%); margin: 3vh auto }
+  header, nav, section, label, .tools { display: flex; align-items: center; flex-wrap: wrap }
+  header { justify-content: space-between; gap: 12px; margin-bottom: 20px }
+  h1 { font: 500 36px/1.2 Georgia, serif; letter-spacing: -1.5px; margin: 0 }
+  nav { gap: 4px }
+  button, label { font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent }
+  button { padding: 8px 14px; border-radius: 6px }
+  button:hover { background: #e5e3db }
+  button[aria-pressed=true] { background: #263f3e; color: white }
+  figure { position: relative; margin: 0; overflow: hidden; background: #a7a5a1; border-radius: 8px; aspect-ratio: 1024 / 683 }
+  figure img { width: 100%; height: 100%; position: absolute; inset: 0; user-select: none }
+  figure.shifted img:not(#photo) { transform: translateY(-7.028%) }
+  figure.original img:not(#photo) { visibility: hidden }
+  figure.original #photo { display: block }
+  figure.map:not(.original) { background: #19212a }
+  figure.map:not(.original) #photo { filter: grayscale(1) brightness(.42) }
+  figure.map #traced { filter: url(#aqua) }
+  figure.map #pencil { filter: url(#amber) }
+  figure.map + .tools label:has(#edges) input { accent-color: #04776d }
+  figure.map + .tools label:has(#accents) input { accent-color: #ad5100 }
+  .legend { padding: 10px 0; color: #485253; font-size: 15px }
+  .legend b { color: #08736b }
+  .legend strong { color: #a64e07 }
+  .tools { justify-content: space-between; gap: 10px; padding: 14px 0 10px }
+  section { gap: 10px 24px }
+  label { gap: 6px; min-height: 36px }
+  label[hidden] { display: none }
+  input { margin: 0; width: 18px; height: 18px; accent-color: #235d55; cursor: pointer }
+  #hold { background: #e3e7df; touch-action: none; user-select: none }
+  summary { cursor: pointer; color: #465551; font-size: 15px; padding: 10px 0 }
+  details { border-top: 1px solid #d6d5ca }
+  p { color: #555752; max-width: 800px; margin: 0; font-size: 14px }
+  @media(min-width: 850px) { main { width: min(1120px, 96%, max(830px, 112vh)) } }
+  @media(max-width: 760px) {
+    main { width: 94% }
+    figure { width: 100vw; margin-left: -3vw; border-radius: 0 }
+    h1 { font-size: 30px }
+    button, label { font-size: 14px }
+    nav { gap: 1px }
+    nav button { font-size: 13px; padding: 8px 6px }
+    section { gap: 4px 16px }
+    header { margin-bottom: 12px }
+  }
+</style>
+<main>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <filter id="aqua"><feFlood flood-color="#69ffed"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+      <filter id="amber"><feFlood flood-color="#ffc16c"/><feComposite in2="SourceAlpha" operator="in"/></filter>
+    </defs>
+  </svg>
+  <header>
+    <h1>DrawDragon</h1>
+    <nav aria-label="Варианты рисунка"></nav>
+  </header>
+  <p style="margin-bottom:12px">Позы и штрихи заданы вручную для каждого снимка. Алгоритм уточняет линии по краям на фото.</p>
+  <figure>
+    <img id="photo" alt="">
+    <img id="traced" alt="">
+    <img id="pencil" alt="">
+  </figure>
+  <div class="tools">
+    <section aria-label="Слои">
+      <label><input id="base" type="checkbox" checked>Фотография</label>
+      <label><input id="edges" type="checkbox" checked>Контуры с фото</label>
+      <label><input id="accents" type="checkbox" checked>Новые штрихи</label>
+      <label><input id="map" type="checkbox">Подсветка</label>
+      <label><input id="shift" type="checkbox">Сдвиг на 48 пикс.</label>
+    </section>
+    <button id="hold">Удерживай для оригинала</button>
+  </div>
+  <p class="legend" hidden><b>Бирюзовые линии</b> найдены на фотографии. <strong>Оранжевые штрихи</strong> добавлены вручную.</p>
+  <details>
+    <summary></summary>
+    <p>Для полной дорисовки посчитана доля штрихов в пределах трёх пикселей от краёв на снимке с учётом прозрачности.
+      Для контроля весь слой сдвигался в восьми направлениях с шагом 24 и 48 пикселей.
+      В кадре с множеством мелких деталей случайных совпадений больше.
+      Выключи фотографию и контуры, чтобы увидеть, что художник добавил вручную.</p>
+    <p id="tracking"></p>
+  </details>
+</main>
+<script>
+  const {images, samples} = /*DATA*/;
+  const byId = id => document.getElementById(id);
+  const figure = document.querySelector("figure");
+  const nav = document.querySelector("nav");
+  const hold = byId("hold");
+  const buttons = samples.map((sample, index) => {
+    const button = document.createElement("button");
+    button.textContent = sample.label;
+    button.addEventListener("click", () => select(index));
+    nav.append(button);
+    return button;
+  });
+
+  function refresh() {
+    byId("photo").hidden = !byId("base").checked;
+    byId("traced").hidden = !byId("edges").checked || byId("edges").disabled;
+    byId("pencil").hidden = !byId("accents").checked;
+    figure.classList.toggle("shifted", byId("shift").checked);
+    figure.classList.toggle("map", byId("map").checked);
+    document.querySelector(".legend").hidden = !byId("map").checked;
+  }
+
+  function percent(value) {
+    return value.toLocaleString("ru-RU") + "%";
+  }
+
+  function select(index) {
+    const sample = samples[index];
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === index));
+    figure.setAttribute("aria-label", sample.label);
+    byId("photo").src = images[sample.photo];
+    byId("edges").disabled = !sample.traced;
+    byId("edges").parentElement.hidden = !sample.traced;
+    if (sample.traced) byId("traced").src = sample.traced;
+    byId("pencil").src = sample.pencil;
+    document.querySelector("summary").textContent =
+      "Вблизи краёв " + percent(sample.near_edge_pct) +
+      " · Медиана со сдвигом " + percent(sample.shifted_median_pct);
+    byId("tracking").textContent = sample.traced
+      ? "При сдвиге фотографии на 4 пикселя совпадение контуров после повторного поиска составило " +
+        percent(sample.refitted_agreement_pct) + ", для неподвижного слоя — " + percent(sample.fixed_agreement_pct) + "."
+      : "В прежней версии все штрихи добавлены вручную.";
+    refresh();
+  }
+
+  document.querySelector("section").addEventListener("change", refresh);
+  hold.onpointerdown = event => {
+    hold.setPointerCapture(event.pointerId);
+    figure.classList.add("original");
+  };
+  hold.onkeydown = event => {
+    if (event.key === " " || event.key === "Enter") {
+      event.preventDefault();
+      figure.classList.add("original");
+    }
+  };
+  hold.onlostpointercapture = hold.onkeyup = hold.onblur = () => figure.classList.remove("original");
+  select(0);
+</script>
+</html>

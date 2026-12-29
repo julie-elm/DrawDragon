@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="683" viewBox="0 0 1024 683"
+     fill="none" stroke-linecap="round" stroke-linejoin="round">
+  <g id="edges" stroke="#0a1120" stroke-width="1.85" opacity=".65">
+    <polyline id="forehead" points="580,401 620,390 681,360 706,385 824,430 873,440"/>
+    <polyline id="nose" points="875,439 890,405 896,418 919,412"/>
+    <polyline id="jaw" points="914,460 882,460 835,461 780,477 721,488 676,506 604,518"/>
+    <polyline id="cheek" points="669,371 655,407 663,442 642,477 622,488 604,510"/>
+    <polyline id="crest" points="692,367 712,410 720,449" stroke="#ccd4da" opacity=".42" stroke-width="1.5"/>
+    <polyline id="horn" points="498,329 527,350 546,383 582,402 627,387"/>
+    <polyline id="ear" points="473,449 537,424 609,390 670,365" stroke-width="3"/>
+    <polyline id="neck" points="225,466 338,451 428,416 471,423 500,449 537,470 593,515" opacity=".6"/>
+    <polyline id="spine" points="31,470 130,393 196,427 282,392 351,378 395,385 463,345 499,328"/>
+  </g>
+  <g id="pencil" stroke="#09101c" stroke-width="2.2">
+    <!-- A fleck in the snow serves as the pupil. -->
+    <path d="M697 395 Q716 410 737 414 L769 431 Q746 424 734 423 L713 417 Z"
+          fill="#090f19" stroke="none"/>
+    <path d="M722 419 Q736 445 757 426 M714 414 Q738 416 767 430
+             M747 436 Q757 433 761 430 M708 430 L717 431"/>
+    <path d="M724 420 Q737 424 755 426 Q734 441 724 420 Z" fill="#c6c6bd" stroke="none"/>
+    <path d="M737 421 Q742 441 745 423 Z" stroke-width="1.1" fill="#060911"/>
+    <path d="M703 395 Q718 410 734 412 L727 407 M714 432 Q733 443 749 437
+             M729 425 L738 428 M752 428 L761 430" stroke="#d6d6cc" stroke-width="1.15" opacity=".7"/>
+    <path d="M888 440 Q902 436 911 450 L902 458 Q902 446 888 440 M837 445 Q851 437 862 448
+             Q853 443 842 449 Z" fill="#060c16" stroke-width="1.65"/>
+    <path d="M834 447 Q850 435 864 445 M862 454 Q880 453 888 449"
+          stroke="#c2c6c2" opacity=".56" stroke-width="1.25"/>
+    <path d="M906 456 Q878 464 838 458 Q803 451 772 454 L737 449
+             M737 449 Q767 460 804 455 M731 444 Q736 454 751 455"/>
+    <path d="M833 458 L835 469 L842 459 M813 457 L816 464 L820 457 M792 455 L797 459 L801 455"
+          stroke-width="1.45" fill="#141c28"/>
+    <path d="M849 459 Q807 453 779 456 M822 466 L831 464 M797 470 L815 465
+             M717 457 Q737 475 754 475 M762 475 L781 473" stroke="#c9cec9" stroke-width="1.35" opacity=".52"/>
+    <path d="M497 328 Q534 359 591 356 Q652 351 678 362
+             M668 381 Q639 395 604 397" opacity=".87"/>
+    <path d="M521 347 Q559 368 625 362 M541 357 L547 373 M549 360 L560 388 M555 362 L566 390
+             M563 363 L576 389 M570 365 L580 381 M579 366 L584 376 M604 357 L608 363" stroke-width="1" opacity=".58"/>
+    <path d="M641 414 Q595 458 510 444 M564 446 L538 458 Q607 460 636 441" opacity=".87"/>
+    <path d="M617 418 Q596 443 537 446 M535 441 L593 420 M571 438 L621 414
+             M651 397 Q642 424 618 442 M648 433 L630 455" stroke="#c4c5c2" stroke-width="1.2" opacity=".55"/>
+    <path d="M267 398 Q260 392 251 390 Q270 390 284 391 M328 382 Q319 371 301 367 Q331 369 350 380
+             M383 383 Q374 362 348 355 Q384 358 402 376 M425 366 Q409 349 388 344 Q424 344 447 355"
+          stroke-width="1.85" opacity=".8"/>
+    <path d="M388 381 Q375 364 363 361 M439 355 Q426 347 402 346 M328 377 L323 373
+             M393 373 L396 379 M405 353 L420 363 M414 353 L422 359" stroke-width=".92" opacity=".5"/>
+    <path d="M676 360 Q621 346 575 309 Q594 341 628 355 M647 352 Q619 340 603 330"
+          stroke-width="1.65" opacity=".74"/>
+    <path d="M499 444 Q545 434 564 417 M539 436 Q576 408 606 402 M546 441 L587 421
+             M685 382 Q699 401 703 416 M699 421 L704 432 M692 433 L698 448 M680 448 L674 464
+             M657 466 Q633 493 618 496 M741 443 L753 440 M755 439 L761 436"
+          stroke="#c5c6c6" stroke-width="1" opacity=".45"/>
+  </g>
+</svg>
