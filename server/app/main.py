@@ -9,6 +9,7 @@ from fastapi.responses import Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
+from .automatic import QuotaError, generate
 from .bfl import BflClient, GenerationError
 from .config import Settings
 
@@ -44,33 +45,47 @@ async def create_dragon(
     if not uploaded:
         raise HTTPException(status_code=400, detail="Image is empty")
 
-    try:
-        normalized = await run_in_threadpool(normalize_image, uploaded)
-    except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as error:
-        raise HTTPException(status_code=415, detail="Unsupported or damaged image") from error
-
     async with generation_slots:
         try:
-            result = await bfl_client.generate(normalized)
+            if settings.pollinations_api_key:
+                photo = await run_in_threadpool(prepare_photo, uploaded, 1024)
+                result = await run_in_threadpool(
+                    generate, photo, settings.pollinations_api_key, settings.generation_timeout_seconds
+                )
+                media_type = "image/png"
+            else:
+                normalized = await run_in_threadpool(normalize_image, uploaded)
+                result = await bfl_client.generate(normalized)
+                media_type = "image/jpeg"
+        except QuotaError as error:
+            raise HTTPException(status_code=503, detail=str(error)) from error
         except GenerationError as error:
             raise HTTPException(status_code=502, detail=str(error)) from error
+        except (UnidentifiedImageError, Image.DecompressionBombError, OSError, ValueError) as error:
+            raise HTTPException(status_code=415, detail="Unsupported or damaged image") from error
 
     return Response(
         content=result,
-        media_type="image/jpeg",
+        media_type=media_type,
         headers={"Cache-Control": "no-store"},
     )
 
 
-def normalize_image(data: bytes) -> bytes:
+def prepare_photo(data: bytes, max_dimension: int) -> Image.Image:
     Image.MAX_IMAGE_PIXELS = 25_000_000
     with Image.open(BytesIO(data)) as source:
         source.load()
         converted = ImageOps.exif_transpose(source).convert("RGB")
-        converted.thumbnail((1536, 1536), Image.Resampling.LANCZOS)
-        output = BytesIO()
-        converted.save(output, format="JPEG", quality=90, optimize=True)
-        return output.getvalue()
+        converted.thumbnail((max_dimension, max_dimension), Image.Resampling.LANCZOS)
+        converted.info.clear()
+        return converted
+
+
+def normalize_image(data: bytes) -> bytes:
+    photo = prepare_photo(data, 1536)
+    output = BytesIO()
+    photo.save(output, format="JPEG", quality=90, optimize=True)
+    return output.getvalue()
 
 
 def check_rate_limit(client: str) -> None:

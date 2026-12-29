@@ -61,7 +61,7 @@
     <h1>DrawDragon</h1>
     <nav aria-label="Варианты рисунка"></nav>
   </header>
-  <p style="margin-bottom:12px">Позы и штрихи заданы вручную для каждого снимка. Алгоритм уточняет линии по краям на фото.</p>
+  <p id="method" style="margin-bottom:12px"></p>
   <figure>
     <img id="photo" alt="">
     <img id="traced" alt="">
@@ -77,13 +77,13 @@
     </section>
     <button id="hold">Удерживай для оригинала</button>
   </div>
-  <p class="legend" hidden><b>Бирюзовые линии</b> найдены на фотографии. <strong>Оранжевые штрихи</strong> добавлены вручную.</p>
+  <p class="legend" hidden><b>Бирюзовые линии</b> найдены на фотографии. <strong>Оранжевые штрихи</strong> дополняют силуэт.</p>
   <details>
     <summary></summary>
     <p>Для полной дорисовки посчитана доля штрихов в пределах трёх пикселей от краёв на снимке с учётом прозрачности.
       Для контроля весь слой сдвигался в восьми направлениях с шагом 24 и 48 пикселей.
       В кадре с множеством мелких деталей случайных совпадений больше.
-      Выключи фотографию и контуры, чтобы увидеть, что художник добавил вручную.</p>
+      Выключи фотографию и контуры, чтобы увидеть отдельно добавленные штрихи.</p>
     <p id="tracking"></p>
   </details>
 </main>
@@ -118,6 +118,9 @@
     const sample = samples[index];
     buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === index));
     figure.setAttribute("aria-label", sample.label);
+    byId("method").textContent = sample.automatic
+      ? "Модель сама выбрала позу и штрихи. Программа уточнила линии по краям на фото."
+      : "Для этого примера поза и штрихи заданы вручную.";
     byId("photo").src = images[sample.photo];
     byId("edges").disabled = !sample.traced;
     byId("edges").parentElement.hidden = !sample.traced;
@@ -126,7 +129,8 @@
     document.querySelector("summary").textContent =
       "Вблизи краёв " + percent(sample.near_edge_pct) +
       " · Медиана со сдвигом " + percent(sample.shifted_median_pct);
-    byId("tracking").textContent = sample.traced
+    byId("tracking").hidden = sample.automatic;
+    byId("tracking").textContent = sample.refitted_agreement_pct !== undefined
       ? "При сдвиге фотографии на 4 пикселя совпадение контуров после повторного поиска составило " +
         percent(sample.refitted_agreement_pct) + ", для неподвижного слоя — " + percent(sample.fixed_agreement_pct) + "."
       : "В прежней версии все штрихи добавлены вручную.";

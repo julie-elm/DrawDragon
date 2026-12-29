@@ -12,12 +12,14 @@ class Settings:
     rate_limit: int
     rate_window_seconds: int
     max_image_bytes: int = 12 * 1024 * 1024
+    pollinations_api_key: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
         project_root = Path(__file__).resolve().parents[2]
         return cls(
             bfl_api_key=os.getenv("BFL_API_KEY", "").strip(),
+            pollinations_api_key=os.getenv("POLLINATIONS_API_KEY", "").strip(),
             app_api_key=os.getenv("DRAWDRAGON_API_KEY", "").strip(),
             reference_dir=Path(
                 os.getenv("DRAWDRAGON_REFERENCE_DIR", project_root / "references" / "pencil")

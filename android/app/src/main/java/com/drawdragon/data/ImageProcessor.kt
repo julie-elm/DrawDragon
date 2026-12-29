@@ -15,8 +15,10 @@ object ImageProcessor {
     fun toJpeg(context: Context, uri: Uri): ByteArray {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        resolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it, null, bounds) }
+        val input = resolver.openInputStream(uri)
             ?: throw IOException("Cannot open selected image")
+        // A bounds-only decode returns null even when the image is valid.
+        input.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
             throw IOException("Cannot read selected image")
         }

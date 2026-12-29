@@ -11,12 +11,17 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from follow_edges import fit, raster, render_case
+from server.app.automatic import sketch
 
 
 HERE = Path(__file__).resolve().parent
 PHOTOS = HERE.parents[1] / "test_photos"
 OUTPUT = HERE.parent / "outputs" / "follow_edges"
-CASES = (
+AUTOMATIC_CASES = (
+    ("auto_mountain", "03_mountain", "Горы · авто"),
+    ("auto_coffee", "02_coffee", "Кофе · авто"),
+)
+MANUAL_CASES = (
     ("flight", "03_mountain", "Дракон"),
     ("wing", "03_mountain", "Крыло"),
     ("mountain", "03_mountain", "Хребет"),
@@ -114,7 +119,7 @@ def main() -> None:
     samples = []
     images = {}
     metrics = {}
-    for case, filename, label in CASES:
+    for case, filename, label in AUTOMATIC_CASES + MANUAL_CASES:
         path = PHOTOS / (filename + ".jpg")
         with Image.open(path) as source:
             photo = ImageOps.exif_transpose(source).convert("RGB")
@@ -122,7 +127,15 @@ def main() -> None:
             images[filename] = "data:image/jpeg;base64," + base64.b64encode(path.read_bytes()).decode()
 
         motion = {}
-        if case == "previous":
+        automatic = case.startswith("auto_")
+        if automatic:
+            folder = OUTPUT.parent / "automatic" / filename
+            data = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+            drawing = sketch(photo, data)
+            strokes = raster(drawing)
+            traced = layer_data(isolate(drawing, "edges"))
+            pencil = layer_data(isolate(drawing, "pencil"))
+        elif case == "previous":
             baseline = HERE.parent / "outputs" / "contour_completion" / "strokes.png"
             with Image.open(baseline) as png:
                 strokes = png.convert("RGBA")
@@ -140,7 +153,8 @@ def main() -> None:
             motion = tracking(photo, guide, contours)
 
         metrics[case] = {**alignment(photo, strokes), **motion}
-        samples.append(dict(label=label, photo=filename, traced=traced, pencil=pencil, **metrics[case]))
+        samples.append(dict(label=label, photo=filename, automatic=automatic, traced=traced,
+                            pencil=pencil, **metrics[case]))
     report = json.dumps(metrics, indent=2)
     print(report)
     (OUTPUT / "metrics.json").write_text(report + "\n", encoding="utf-8")

@@ -1,4 +1,14 @@
 {
+  "auto_mountain": {
+    "near_edge_pct": 45.5,
+    "shifted_median_pct": 26.6,
+    "shifted_max_pct": 33.4
+  },
+  "auto_coffee": {
+    "near_edge_pct": 65.4,
+    "shifted_median_pct": 54.3,
+    "shifted_max_pct": 58.5
+  },
   "flight": {
     "near_edge_pct": 30.4,
     "shifted_median_pct": 25.9,

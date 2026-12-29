@@ -26,7 +26,7 @@ class DragonApi {
             connection.readTimeout = 300_000
             connection.doOutput = true
             connection.setRequestProperty("Content-Type", "multipart/form-data; boundary=$boundary")
-            connection.setRequestProperty("Accept", "image/jpeg")
+            connection.setRequestProperty("Accept", "image/png, image/jpeg")
             if (BuildConfig.SERVER_API_KEY.isNotBlank()) {
                 connection.setRequestProperty("X-API-Key", BuildConfig.SERVER_API_KEY)
             }
@@ -44,6 +44,7 @@ class DragonApi {
                 413 -> throw DragonApiException("Фотография слишком большая")
                 429 -> throw DragonApiException("Слишком много генераций. Попробуй позже")
                 502 -> throw DragonApiException("Нейросеть не смогла создать дракона")
+                503 -> throw DragonApiException("Бесплатная генерация временно недоступна. Попробуй позже.")
                 else -> throw DragonApiException("Сервер вернул ошибку ${connection.responseCode}")
             }
         } catch (error: IOException) {
