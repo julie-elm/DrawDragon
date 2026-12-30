@@ -11,12 +11,22 @@ import numpy as np
 from PIL import Image, ImageOps
 
 from follow_edges import fit, raster, render_case
+from server.app.articulation import locate
 from server.app.automatic import sketch
 
 
 HERE = Path(__file__).resolve().parent
 PHOTOS = HERE.parents[1] / "test_photos"
 OUTPUT = HERE.parent / "outputs" / "follow_edges"
+LOCAL_CASES = (
+    ("local_mountain", "03_mountain", "Горы"),
+    ("local_coffee", "02_coffee", "Кофе"),
+    ("local_circuit", "01_circuit", "Плата"),
+)
+REPEATS = (
+    ("repeat_mountain", "03_mountain", "Сложенные крылья"),
+    ("repeat_coffee", "02_coffee", "Другая чашка"),
+)
 AUTOMATIC_CASES = (
     ("auto_mountain", "03_mountain", "Горы · авто"),
     ("auto_coffee", "02_coffee", "Кофе · авто"),
@@ -119,7 +129,7 @@ def main() -> None:
     samples = []
     images = {}
     metrics = {}
-    for case, filename, label in AUTOMATIC_CASES + MANUAL_CASES:
+    for case, filename, label in LOCAL_CASES + REPEATS + AUTOMATIC_CASES + MANUAL_CASES:
         path = PHOTOS / (filename + ".jpg")
         with Image.open(path) as source:
             photo = ImageOps.exif_transpose(source).convert("RGB")
@@ -128,13 +138,21 @@ def main() -> None:
 
         motion = {}
         automatic = case.startswith("auto_")
-        if automatic:
+        repeated = case.startswith("repeat_")
+        local = case.startswith("local_") or repeated
+        if local:
+            drawing = locate(photo, variant=int(repeated)).root
+            strokes = raster(drawing)
+            result = Image.alpha_composite(photo.convert("RGBA"), strokes).convert("RGB")
+            folder = OUTPUT.parent / "local" / (filename + "_2" if repeated else filename)
+            folder.mkdir(parents=True, exist_ok=True)
+            ET.ElementTree(drawing).write(folder / "layer.svg", encoding="utf-8")
+            result.save(folder / "overlay.png")
+        elif automatic:
             folder = OUTPUT.parent / "automatic" / filename
             data = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
             drawing = sketch(photo, data)
             strokes = raster(drawing)
-            traced = layer_data(isolate(drawing, "edges"))
-            pencil = layer_data(isolate(drawing, "pencil"))
         elif case == "previous":
             baseline = HERE.parent / "outputs" / "contour_completion" / "strokes.png"
             with Image.open(baseline) as png:
@@ -148,12 +166,13 @@ def main() -> None:
             check_render(photo, guide, folder, strokes)
             drawing = ET.parse(folder / "layer.svg").getroot()
             contours = isolate(drawing, "edges")
-            traced = layer_data(contours)
-            pencil = layer_data(isolate(drawing, "pencil"))
             motion = tracking(photo, guide, contours)
 
+        if case != "previous":
+            traced = layer_data(isolate(drawing, "edges"))
+            pencil = layer_data(isolate(drawing, "pencil"))
         metrics[case] = {**alignment(photo, strokes), **motion}
-        samples.append(dict(label=label, photo=filename, automatic=automatic, traced=traced,
+        samples.append(dict(label=label, photo=filename, automatic=automatic, local=local, repeated=repeated, traced=traced,
                             pencil=pencil, **metrics[case]))
     report = json.dumps(metrics, indent=2)
     print(report)

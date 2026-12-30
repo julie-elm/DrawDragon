@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrawDragon · Проверка на Android</title>
+<style>
+  * { box-sizing:border-box }
+  body { margin:0; color:#192c28; background:#f6f5ef; font:16px/1.45 "Segoe UI",sans-serif }
+  main { width:min(1440px,94%); margin:28px auto }
+  header, nav, section, label, .caption { display:flex; flex-wrap:wrap; align-items:center; gap:10px }
+  header, nav, .caption { justify-content:space-between }
+  h1 { margin:0; font:normal clamp(30px,5vw,52px)/1.15 Georgia,serif; letter-spacing:-1.6px }
+  h2 { font-size:18px; margin:0 }
+  p { color:#52605c; margin:12px 0 }
+  a { color:#406358 }
+  button, input { font:inherit; cursor:pointer }
+  button { border:0; padding:8px 13px; border-radius:7px; color:inherit; background:#e8e9e1 }
+  button[aria-pressed=true] { background:#204a40; color:white }
+  button:hover { box-shadow:inset 0 0 0 2px #6b978b }
+  label { gap:6px; cursor:pointer }
+  input { accent-color:#204a40; width:19px; height:19px }
+  nav { padding:16px 0; border-top:1px solid #d6d9cd }
+  #grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,302px),1fr)); gap:26px 15px }
+  .shot { display:block; padding:0; width:100%; overflow:hidden; background:#e1e3dc; text-align:left }
+  .shot img { display:block; width:100%; aspect-ratio:4/3; object-fit:contain; background:#172224 }
+  .caption { padding:10px 12px; font-size:14px; font-variant-numeric:tabular-nums }
+  .caption b { margin-right:auto }
+  .caption span { color:#5f6863 }
+  .shot.drawn { background:#d9eae1 }
+  .shot.error { background:#f4d8c6 }
+  .note { font-size:14px; margin:8px 2px 0 }
+  dialog { width:min(1100px,96%); border:none; border-radius:12px; padding:16px; background:#f6f5ef; color:inherit }
+  dialog::backdrop { background:#16201fd9 }
+  .pair { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin:14px 0 0 }
+  figure { margin:0 }
+  figcaption { padding-bottom:6px; font-size:14px }
+  figure img { width:100%; object-fit:contain; background:#172224; max-height:61vh; display:block; border-radius:5px }
+  .pair.single { grid-template-columns:1fr }
+  dialog section { justify-content:space-between }
+  @media(max-width:680px) {
+    main { margin:16px auto }
+    .pair { grid-template-columns:1fr }
+    dialog { padding:10px }
+    figure img { max-height:33vh }
+    nav, .caption, button { font-size:14px }
+    button { padding:7px 10px }
+    section { gap:5px }
+  }
+</style>
+<main>
+  <header><h1>DrawDragon</h1><b>Android 10 · без сети</b></header>
+  <p id="summary"></p>
+  <nav>
+    <section id="filters" aria-label="Фильтр результатов"></section>
+    <label><input id="originals" type="checkbox">Показать оригиналы</label>
+  </nav>
+  <div id="grid"></div>
+  <p>Фотографии из <a href="https://docs.ultralytics.com/datasets/detect/coco128/">COCO128</a>. Один запуск на кадр в эмуляторе. Категория «С рисунком» означает, что приложение вернуло PNG. Время включает запись и копирование результата.</p>
+</main>
+<dialog>
+  <header><h2 id="title"></h2><button id="close">Закрыть</button></header>
+  <div class="pair">
+    <figure><figcaption>Оригинал</figcaption><img id="input" alt="Исходная фотография"></figure>
+    <figure id="after"><figcaption>Результат Android</figcaption><img id="output" alt="Рисунок поверх фото"></figure>
+  </div>
+  <p id="comment"></p>
+  <section><button id="back">← Назад</button><a id="download" download>Сохранить PNG</a><button id="next">Вперёд →</button></section>
+</dialog>
+<script>
+  const photos = /*DATA*/;
+  const get = id => document.getElementById(id);
+  const modal = document.querySelector("dialog");
+  const count = status => photos.filter(row => row.status === status).length;
+  const times = photos.filter(row => row.result).map(row => row.ms).sort((a,b) => a-b);
+  const summary = [photos.length+" снимков", count("drawn")+" с рисунком", count("miss")+" без силуэта",
+      (photos.length - count("drawn") - count("miss"))+" ошибок"];
+  if (times.length) summary.push("медиана для рисунка "+times[Math.floor(times.length/2)]+" мс");
+  get("summary").textContent = summary.join("  ·  ");
+  const filters = [
+    ["Все", row => true],
+    ["С рисунком", row => row.result],
+    ["Без силуэта", row => row.status === "miss"],
+    ["С разбором", row => row.note],
+  ];
+  let visible = photos;
+  let selected = 0;
+  function show(index) {
+    selected = (index + visible.length) % visible.length;
+    const row = visible[selected];
+    get("title").textContent = "№ "+row.index+" · "+row.source+" · "+row.ms+" мс";
+    get("input").src = row.original;
+    document.querySelector(".pair").classList.toggle("single",!row.result);
+    get("after").hidden = get("download").hidden = !row.result;
+    if (row.result) {
+      get("output").src = get("download").href = row.result;
+      get("download").download = "DrawDragon-"+row.index+".png";
+    }
+    get("comment").textContent = row.note || (row.result ? "" : statusText(row));
+    if (!modal.open) modal.showModal();
+  }
+  function statusText(row) {
+    if (row.result) return "Рисунок";
+    return row.status === "miss" ? "Без силуэта" : "Ошибка обработки";
+  }
+  function filter(index) {
+    visible = photos.filter(filters[index][1]);
+    [...get("filters").children].forEach((el,i) => el.setAttribute("aria-pressed",i===index));
+    const grid = get("grid");
+    grid.replaceChildren();
+    visible.forEach((row,i) => {
+      const card = document.createElement("article");
+      const button = document.createElement("button");
+      button.className = "shot "+(row.result ? "drawn" : row.status === "miss" ? "miss" : "error");
+      button.innerHTML = '<img loading="lazy" alt=""><div class="caption"><b></b><span></span></div>';
+      button.querySelector("b").textContent = "№ "+row.index+" · "+statusText(row);
+      button.querySelector("span").textContent = row.ms+" мс";
+      button.addEventListener("click",() => show(i));
+      card.append(button);
+      if (row.note) {
+        const p = document.createElement("p");
+        p.className = "note";
+        p.textContent = row.note;
+        card.append(p);
+      }
+      grid.append(card);
+    });
+    updateImages();
+  }
+  function updateImages() {
+    document.querySelectorAll(".shot img").forEach((el,i) => {
+      el.src = get("originals").checked ? visible[i].original : visible[i].result || visible[i].original;
+    });
+  }
+  filters.forEach(([label,test],i) => {
+    const n = photos.filter(test).length;
+    const btn = document.createElement("button");
+    btn.hidden = !n;
+    btn.textContent = label+" · "+n;
+    btn.onclick = () => filter(i);
+    get("filters").append(btn);
+  });
+  get("originals").onchange = updateImages;
+  get("next").onclick = () => show(selected+1);
+  get("back").onclick = () => show(selected-1);
+  get("close").onclick = () => modal.close();
+  modal.onkeydown = event => {
+    if (event.key === "ArrowRight") show(selected+1);
+    if (event.key === "ArrowLeft") show(selected-1);
+  };
+  filter(0);
+</script>
+</html>

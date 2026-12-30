@@ -10,6 +10,7 @@
   header, nav, section, label, .tools { display: flex; align-items: center; flex-wrap: wrap }
   header { justify-content: space-between; gap: 12px; margin-bottom: 20px }
   h1 { font: 500 36px/1.2 Georgia, serif; letter-spacing: -1.5px; margin: 0 }
+  select { font: inherit; color: inherit; background: transparent; padding: 8px; border: 1px solid #ccc9c0; border-radius: 6px }
   nav { gap: 4px }
   button, label { font: inherit; color: inherit; cursor: pointer; border: 0; background: transparent }
   button { padding: 8px 14px; border-radius: 6px }
@@ -45,7 +46,8 @@
     h1 { font-size: 30px }
     button, label { font-size: 14px }
     nav { gap: 1px }
-    nav button { font-size: 13px; padding: 8px 6px }
+    nav button, select { font-size: 14px; padding: 8px }
+    select { max-width: 100% }
     section { gap: 4px 16px }
     header { margin-bottom: 12px }
   }
@@ -59,7 +61,8 @@
   </svg>
   <header>
     <h1>DrawDragon</h1>
-    <nav aria-label="Варианты рисунка"></nav>
+    <nav aria-label="Фотографии"></nav>
+    <select id="version" aria-label="Версия рисунка"></select>
   </header>
   <p id="method" style="margin-bottom:12px"></p>
   <figure>
@@ -93,10 +96,11 @@
   const figure = document.querySelector("figure");
   const nav = document.querySelector("nav");
   const hold = byId("hold");
-  const buttons = samples.map((sample, index) => {
+  const local = samples.filter(sample => sample.local && !sample.repeated);
+  const buttons = local.map(sample => {
     const button = document.createElement("button");
     button.textContent = sample.label;
-    button.addEventListener("click", () => select(index));
+    button.addEventListener("click", () => selectPhoto(sample.photo));
     nav.append(button);
     return button;
   });
@@ -114,13 +118,28 @@
     return value.toLocaleString("ru-RU") + "%";
   }
 
-  function select(index) {
-    const sample = samples[index];
-    buttons.forEach((button, i) => button.setAttribute("aria-pressed", i === index));
+  const version = byId("version");
+  function selectPhoto(photo) {
+    buttons.forEach((button, i) => button.setAttribute("aria-pressed", local[i].photo === photo));
+    version.replaceChildren();
+    samples.forEach((sample, i) => {
+      if (sample.photo !== photo) return;
+      let label = "Вручную · " + sample.label;
+      if (sample.local) label = "Новая версия";
+      if (sample.repeated) label = sample.label;
+      if (sample.automatic) label = "Прошлая версия";
+      version.add(new Option(label, i));
+    });
+    selectVersion();
+  }
+
+  function selectVersion() {
+    const sample = samples[Number(version.value)];
     figure.setAttribute("aria-label", sample.label);
-    byId("method").textContent = sample.automatic
-      ? "Модель сама выбрала позу и штрихи. Программа уточнила линии по краям на фото."
-      : "Для этого примера поза и штрихи заданы вручную.";
+    let method = "Для этого примера поза и штрихи заданы вручную.";
+    if (sample.local) method = "Локальный алгоритм подобрал позу по форме предмета. Включи подсветку, чтобы увидеть исходные линии.";
+    if (sample.automatic) method = "Штрихи предложила облачная модель. Программа уточнила линии по краям на фото.";
+    byId("method").textContent = method;
     byId("photo").src = images[sample.photo];
     byId("edges").disabled = !sample.traced;
     byId("edges").parentElement.hidden = !sample.traced;
@@ -129,7 +148,7 @@
     document.querySelector("summary").textContent =
       "Вблизи краёв " + percent(sample.near_edge_pct) +
       " · Медиана со сдвигом " + percent(sample.shifted_median_pct);
-    byId("tracking").hidden = sample.automatic;
+    byId("tracking").hidden = sample.automatic || sample.local;
     byId("tracking").textContent = sample.refitted_agreement_pct !== undefined
       ? "При сдвиге фотографии на 4 пикселя совпадение контуров после повторного поиска составило " +
         percent(sample.refitted_agreement_pct) + ", для неподвижного слоя — " + percent(sample.fixed_agreement_pct) + "."
@@ -149,6 +168,7 @@
     }
   };
   hold.onlostpointercapture = hold.onkeyup = hold.onblur = () => figure.classList.remove("original");
-  select(0);
+  version.addEventListener("change", selectVersion);
+  selectPhoto(local[0].photo);
 </script>
 </html>

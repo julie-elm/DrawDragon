@@ -13,11 +13,16 @@ class Settings:
     rate_window_seconds: int
     max_image_bytes: int = 12 * 1024 * 1024
     pollinations_api_key: str = ""
+    provider: str = "local"
 
     @classmethod
     def from_env(cls) -> "Settings":
         project_root = Path(__file__).resolve().parents[2]
+        provider = os.getenv("DRAWDRAGON_PROVIDER", "local").strip().lower()
+        if provider not in {"local", "pollinations", "bfl"}:
+            raise ValueError("DRAWDRAGON_PROVIDER must be local, pollinations or bfl")
         return cls(
+            provider=provider,
             bfl_api_key=os.getenv("BFL_API_KEY", "").strip(),
             pollinations_api_key=os.getenv("POLLINATIONS_API_KEY", "").strip(),
             app_api_key=os.getenv("DRAWDRAGON_API_KEY", "").strip(),

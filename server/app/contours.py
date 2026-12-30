@@ -1,20 +1,24 @@
 """Contour fitting and rasterization shared by the API and the manual benchmark."""
 
-from io import BytesIO
+from __future__ import annotations
+
 import xml.etree.ElementTree as ET
+from io import BytesIO
+from typing import TYPE_CHECKING
 
 import cv2
 import numpy as np
-from PIL import Image
-import resvg_py
+
+if TYPE_CHECKING:
+    from PIL import Image
 
 
 SVG = "http://www.w3.org/2000/svg"
 ET.register_namespace("", SVG)
 
 
-def gradients(photo: Image.Image) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    gray = cv2.cvtColor(np.asarray(photo), cv2.COLOR_RGB2GRAY)
+def gradients(photo: Image.Image | np.ndarray) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    gray = photo if isinstance(photo, np.ndarray) else cv2.cvtColor(np.asarray(photo), cv2.COLOR_RGB2GRAY)
     gray = cv2.GaussianBlur(gray, (0, 0), 1.25)
     dx = cv2.Sobel(gray, cv2.CV_32F, 1, 0)
     dy = cv2.Sobel(gray, cv2.CV_32F, 0, 1)
@@ -60,11 +64,17 @@ def follow(points: np.ndarray, fields: tuple[np.ndarray, ...], radius: int) -> l
     matched = supported[np.arange(len(center)), indices]
     starts, stops = np.flatnonzero(np.diff(np.r_[False, matched, False])).reshape(-1, 2).T
     path = coords[np.arange(len(center)), indices]
-    return [cv2.approxPolyDP(path[a:b], 0.72, False).reshape(-1, 2)
-            for a, b in zip(starts, stops) if b - a >= 6]
+    return [
+        cv2.approxPolyDP(path[a:b], 0.72, False).reshape(-1, 2) for a, b in zip(starts, stops) if b - a >= 6
+    ]
 
 
 def raster(root: ET.Element) -> Image.Image:
+    import resvg_py
+    from PIL import Image
+
     data = resvg_py.svg_to_bytes(svg_string=ET.tostring(root, encoding="unicode"), zoom=2)
     with Image.open(BytesIO(data)) as canvas:
-        return canvas.convert("RGBA").resize((canvas.width // 2, canvas.height // 2), Image.Resampling.LANCZOS)
+        return canvas.convert("RGBA").resize(
+            (canvas.width // 2, canvas.height // 2), Image.Resampling.LANCZOS
+        )

@@ -154,12 +154,15 @@ def compose(photo: Image.Image, drawing: ET.Element) -> Image.Image:
     return Image.alpha_composite(photo.convert("RGBA"), layer).convert("RGB")
 
 
+def render_png(photo: Image.Image, drawing: ET.Element) -> bytes:
+    output = BytesIO()
+    compose(photo, drawing).save(output, format="PNG")
+    return output.getvalue()
+
+
 def generate(photo: Image.Image, key: str, timeout: float) -> bytes:
     data = plan(photo, key, timeout)
     try:
-        result = compose(photo, sketch(photo, data))
+        return render_png(photo, sketch(photo, data))
     except (ValueError, TypeError, OverflowError, RuntimeError) as error:
         raise GenerationError("The model returned an unusable drawing") from error
-    output = BytesIO()
-    result.save(output, format="PNG")
-    return output.getvalue()

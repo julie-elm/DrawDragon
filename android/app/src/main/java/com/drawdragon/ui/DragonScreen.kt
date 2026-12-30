@@ -42,8 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.drawdragon.data.DragonApi
-import com.drawdragon.data.ImageProcessor
+import com.drawdragon.data.DragonFinder
 import com.drawdragon.data.ResultStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -53,9 +52,9 @@ import java.io.File
 fun DragonScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val api = remember { DragonApi() }
     var originalUri by remember { mutableStateOf<Uri?>(null) }
     var resultFile by remember { mutableStateOf<File?>(null) }
+    var variant by remember { mutableStateOf(0) }
     var showOriginal by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
@@ -64,6 +63,7 @@ fun DragonScreen() {
     fun useImage(uri: Uri) {
         originalUri = uri
         resultFile = null
+        variant = 0
         showOriginal = false
         message = null
     }
@@ -183,14 +183,18 @@ fun DragonScreen() {
                         busy = true
                         message = null
                         try {
-                            val jpeg = ImageProcessor.toJpeg(context, source)
-                            val generated = api.generate(jpeg)
-                            resultFile = ResultStore.saveGenerated(context, generated)
-                            showOriginal = false
+                            val generated = DragonFinder.find(context, source, variant)
+                            if (generated == null) {
+                                message = "Силуэт не сложился. Попробуй снять предмет крупнее или с другого ракурса."
+                            } else {
+                                resultFile = generated
+                                variant += 1
+                                showOriginal = false
+                            }
                         } catch (error: CancellationException) {
                             throw error
                         } catch (error: Exception) {
-                            message = error.message ?: "Не удалось найти дракона"
+                            message = "Не удалось обработать снимок. Попробуй выбрать другое фото."
                         } finally {
                             busy = false
                         }

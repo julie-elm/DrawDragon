@@ -4,7 +4,7 @@ import android.content.ClipData
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
-import android.graphics.BitmapFactory
+import android.graphics.Bitmap
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
@@ -20,18 +20,19 @@ object ResultStore {
         return File.createTempFile("dragon_", ".$extension", directory)
     }
 
-    fun saveGenerated(context: Context, bytes: ByteArray): File {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            throw IOException("Server returned an invalid image")
+    fun saveGenerated(context: Context, bitmap: Bitmap): File {
+        val file = newImageFile(context, "png")
+        try {
+            file.outputStream().use { output ->
+                if (!bitmap.compress(Bitmap.CompressFormat.PNG, 100, output)) {
+                    throw IOException("Не удалось сохранить рисунок")
+                }
+            }
+            return file
+        } catch (error: Exception) {
+            file.delete()
+            throw error
         }
-        val extension = when (bounds.outMimeType) {
-            "image/png" -> "png"
-            "image/jpeg" -> "jpg"
-            else -> throw IOException("Unsupported image format")
-        }
-        return newImageFile(context, extension).apply { writeBytes(bytes) }
     }
 
     private fun mimeType(file: File) = if (file.extension == "png") "image/png" else "image/jpeg"

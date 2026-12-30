@@ -4,15 +4,15 @@ import time
 from collections import defaultdict, deque
 from io import BytesIO
 
-from fastapi import FastAPI, File, Header, HTTPException, Request, UploadFile
+from fastapi import FastAPI, Header, HTTPException, Query, Request, UploadFile
 from fastapi.responses import Response
 from PIL import Image, ImageOps, UnidentifiedImageError
 from starlette.concurrency import run_in_threadpool
 
-from .automatic import QuotaError, generate
+from .articulation import NoSilhouette, locate
+from .automatic import QuotaError, generate, render_png
 from .bfl import BflClient, GenerationError
 from .config import Settings
-
 
 settings = Settings.from_env()
 app = FastAPI(title="DrawDragon API", version="0.1.0")
@@ -29,8 +29,9 @@ async def health() -> dict[str, str]:
 @app.post("/api/v1/dragons", response_class=Response)
 async def create_dragon(
     request: Request,
-    image: UploadFile = File(...),
+    image: UploadFile,
     x_api_key: str | None = Header(default=None),
+    variant: int = Query(default=0, ge=0),
 ) -> Response:
     if settings.app_api_key and (
         x_api_key is None or not secrets.compare_digest(x_api_key, settings.app_api_key)
@@ -47,7 +48,12 @@ async def create_dragon(
 
     async with generation_slots:
         try:
-            if settings.pollinations_api_key:
+            if settings.provider == "local":
+                result = await run_in_threadpool(local_dragon, uploaded, variant)
+                media_type = "image/png"
+            elif settings.provider == "pollinations":
+                if not settings.pollinations_api_key:
+                    raise GenerationError("POLLINATIONS_API_KEY is not configured")
                 photo = await run_in_threadpool(prepare_photo, uploaded, 1024)
                 result = await run_in_threadpool(
                     generate, photo, settings.pollinations_api_key, settings.generation_timeout_seconds
@@ -57,6 +63,8 @@ async def create_dragon(
                 normalized = await run_in_threadpool(normalize_image, uploaded)
                 result = await bfl_client.generate(normalized)
                 media_type = "image/jpeg"
+        except NoSilhouette as error:
+            raise HTTPException(status_code=422, detail="No coherent subject found") from error
         except QuotaError as error:
             raise HTTPException(status_code=503, detail=str(error)) from error
         except GenerationError as error:
@@ -69,6 +77,11 @@ async def create_dragon(
         media_type=media_type,
         headers={"Cache-Control": "no-store"},
     )
+
+
+def local_dragon(data: bytes, variant: int) -> bytes:
+    photo = prepare_photo(data, 1024)
+    return render_png(photo, locate(photo, variant).root)
 
 
 def prepare_photo(data: bytes, max_dimension: int) -> Image.Image:

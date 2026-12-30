@@ -2,17 +2,8 @@ plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
+    id("com.chaquo.python")
 }
-
-fun quoted(value: String): String =
-    "\"" + value.replace("\\", "\\\\").replace("\"", "\\\"") + "\""
-
-val serverUrl = (findProperty("DRAWDRAGON_SERVER_URL") as String?)
-    ?: System.getenv("DRAWDRAGON_SERVER_URL")
-    ?: "http://10.0.2.2:8000"
-val serverApiKey = (findProperty("DRAWDRAGON_API_KEY") as String?)
-    ?: System.getenv("DRAWDRAGON_API_KEY")
-    ?: ""
 
 android {
     namespace = "com.drawdragon"
@@ -22,10 +13,12 @@ android {
         applicationId = "com.drawdragon"
         minSdk = 29
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
-        buildConfigField("String", "SERVER_URL", quoted(serverUrl))
-        buildConfigField("String", "SERVER_API_KEY", quoted(serverApiKey))
+        versionCode = 2
+        versionName = "0.2.0"
+        testInstrumentationRunner = "com.drawdragon.SnapshotSweep"
+        ndk {
+            abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
+        }
     }
 
     buildFeatures {
@@ -45,6 +38,23 @@ android {
     }
 }
 
+chaquopy {
+    defaultConfig {
+        version = "3.10"
+        providers.gradleProperty("drawdragon.python").orNull?.let { buildPython(it) }
+        pip {
+            install("numpy==1.26.2")
+            install("opencv-python==4.5.1.48")
+        }
+    }
+    sourceSets {
+        getByName("main") {
+            srcDir("../../server")
+            include("app/__init__.py", "app/articulation.py", "app/silhouette.py", "app/contours.py", "mobile.py")
+        }
+    }
+}
+
 dependencies {
     val cameraVersion = "1.4.2"
 
@@ -58,4 +68,5 @@ dependencies {
     implementation("androidx.exifinterface:exifinterface:1.4.1")
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("io.coil-kt.coil3:coil-compose:3.1.0")
+    implementation("com.caverock:androidsvg-aar:1.4")
 }

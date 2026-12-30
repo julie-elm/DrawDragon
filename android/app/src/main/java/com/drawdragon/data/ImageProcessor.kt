@@ -6,29 +6,29 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.net.Uri
 import androidx.exifinterface.media.ExifInterface
-import java.io.ByteArrayOutputStream
 import java.io.IOException
 
 object ImageProcessor {
-    private const val MAX_DIMENSION = 1536
+    private const val MAX_DIMENSION = 1024
 
-    fun toJpeg(context: Context, uri: Uri): ByteArray {
+    fun decode(context: Context, uri: Uri): Bitmap {
         val resolver = context.contentResolver
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         val input = resolver.openInputStream(uri)
-            ?: throw IOException("Cannot open selected image")
+            ?: throw IOException("Не удалось открыть снимок")
         // A bounds-only decode returns null even when the image is valid.
         input.use { BitmapFactory.decodeStream(it, null, bounds) }
         if (bounds.outWidth <= 0 || bounds.outHeight <= 0) {
-            throw IOException("Cannot read selected image")
+            throw IOException("Не удалось прочитать размеры снимка")
         }
 
         val options = BitmapFactory.Options().apply {
             inSampleSize = calculateSampleSize(bounds.outWidth, bounds.outHeight)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
         }
         var bitmap = resolver.openInputStream(uri)?.use {
             BitmapFactory.decodeStream(it, null, options)
-        } ?: throw IOException("Cannot decode selected image")
+        } ?: throw IOException("Не удалось прочитать снимок")
 
         try {
             val orientation = resolver.openInputStream(uri)?.use {
@@ -48,8 +48,8 @@ object ImageProcessor {
                 val scale = MAX_DIMENSION.toFloat() / largestSide
                 val scaled = Bitmap.createScaledBitmap(
                     bitmap,
-                    (bitmap.width * scale).toInt(),
-                    (bitmap.height * scale).toInt(),
+                    (bitmap.width * scale).toInt().coerceAtLeast(1),
+                    (bitmap.height * scale).toInt().coerceAtLeast(1),
                     true,
                 )
                 if (scaled !== bitmap) {
@@ -58,11 +58,8 @@ object ImageProcessor {
                 }
             }
 
-            val output = ByteArrayOutputStream()
-            if (!bitmap.compress(Bitmap.CompressFormat.JPEG, 90, output)) {
-                throw IOException("Cannot compress selected image")
-            }
-            return output.toByteArray()
+            return bitmap.copy(Bitmap.Config.ARGB_8888, true)
+                ?: throw IOException("Не удалось подготовить снимок")
         } finally {
             bitmap.recycle()
         }
