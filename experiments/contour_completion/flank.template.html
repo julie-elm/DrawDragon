@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DrawDragon · Дракон в контуре</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--text:#f4efe5;--quiet:#adb8bb;--accent:#f4d595;--stroke:#343f44;--well:#202b31}
+body{margin:0;color:var(--text);background:#10181d;font:15px/1.45 "Segoe UI",sans-serif}
+button,select,input{font:inherit;cursor:pointer}
+button,select{background:var(--well);color:inherit;border:1px solid transparent;border-radius:8px;min-height:40px;padding:8px 14px}
+button:hover,select:hover{border-color:var(--quiet)}
+button[aria-pressed=true]{background:var(--accent);color:#152329;font-weight:600}
+button:disabled, input:disabled{opacity:.42;cursor:default}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+main{width:min(1200px,94%);margin:0 auto 34px}
+header,nav,footer,.row,.switch,.menu{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+header,nav,footer{justify-content:space-between}
+header{margin:24px 0 15px}
+small,.small{color:var(--quiet);font-size:14px}
+.brand{font-size:12px;letter-spacing:2.5px;color:var(--accent);font-weight:600}
+h1{font:normal clamp(27px,4vw,39px)/1.22 Georgia,serif;margin:3px 0 0}
+#frame{height:min(64vh,760px);min-height:270px;position:relative;display:grid;place-items:center;overflow:hidden;border-radius:13px;background:#090e12;isolation:isolate;touch-action:pan-y;cursor:pointer;user-select:none;-webkit-touch-callout:none;outline-offset:2px}
+#frame img{position:absolute;width:100%;height:100%;object-fit:contain;inset:0;pointer-events:none}
+#frame.held #overlay{opacity:0!important}
+.badge{position:absolute;top:15px;left:15px;background:#0b141cc9;padding:5px 12px;border:1px solid #ffffff24;border-radius:6px;color:#fff;font-variant-numeric:tabular-nums;font-size:13px}
+#frame.held .badge{visibility:hidden}
+nav{padding:14px 0;border-bottom:1px solid var(--stroke)}
+.row{gap:12px}
+#strength{width:clamp(115px,20vw,290px);accent-color:var(--accent);margin:0}
+#value{min-width:40px;text-align:right;font-variant-numeric:tabular-nums}
+footer{padding:13px 0}
+.arrow{font-size:21px;padding:1px 14px}
+#position{min-width:75px;text-align:center;font-variant-numeric:tabular-nums}
+#caption{margin:6px 0;font-size:14px;color:var(--quiet)}
+#strip{display:flex;overflow:auto;gap:9px;scrollbar-width:thin;padding:4px 2px 9px}
+#strip button{padding:0;flex-shrink:0;overflow:hidden;width:92px;height:65px;text-align:left;border:2px solid transparent;position:relative}
+#strip button[aria-pressed=true]{border-color:var(--accent)}
+#strip img{width:100%;height:100%;object-fit:cover}
+#strip span{font-size:12px;color:#fff;position:absolute;left:0;bottom:0;background:#111b;padding:1px 6px;border-radius:0 6px 0 0}
+select{max-width:90vw}
+#summary{margin:8px 0}
+@media (max-width:740px){
+ header{margin:15px 0 10px}
+ #frame{height:clamp(245px,44vh,500px)}
+ .badge{top:9px;left:9px}
+ .menu,nav .switch{width:100%;gap:5px}
+ .menu select{width:100%}
+ .switch button{flex-grow:1;font-size:13px;padding:7px 8px}
+ .row{width:100%}
+ #strength{flex:1}
+ nav,footer{gap:12px}
+ #summary,small,.small,#caption{font-size:13px}
+ #strip button{width:74px;height:54px}
+}
+</style>
+<main>
+<header>
+<div><div class="brand">DRAWDRAGON</div><h1>Дракон в контуре</h1></div>
+<div class="menu"><select id="group" aria-label="Выбрать снимки"></select></div>
+</header>
+<div id="frame" tabindex="0" role="button" aria-label="Удерживайте, чтобы показать оригинал">
+<img id="base" alt="Исходный снимок"><img id="overlay" alt="">
+<div class="badge" id="label"></div>
+</div>
+<nav>
+<div class="switch" aria-label="Режим сравнения">
+<button id="new" aria-pressed="true">По контуру</button>
+<button id="before" aria-pressed="false">Версия 0.3</button>
+<button id="original" aria-pressed="false">Оригинал</button>
+</div>
+<label class="row"><span class="small">Штрихи</span><input type="range" min="0" max="100" value="100" id="strength"><span id="value"></span></label>
+</nav>
+<footer>
+<small id="explain">Удерживай фото, чтобы убрать штрихи. Отпусти, чтобы вернуть.</small>
+<div class="switch"><button class="arrow" id="prev" aria-label="Предыдущий кадр">←</button><span id="position"></span><button class="arrow" id="next" aria-label="Следующий кадр">→</button></div>
+</footer>
+<div id="strip"></div>
+<p id="summary"></p>
+<p id="caption">На протяжённых поверхностях алгоритм ищет общий край спины и сложенного крыла. Все снимки обрабатывались автоматически. Новые штрихи рассчитаны на компьютере, результаты версии 0.3 сохранены в эмуляторе Android.</p>
+</main>
+<script>
+const items=/*DATA*/;
+const get=id=>document.getElementById(id);
+const found=items.filter(row=>row.drawing);
+const series=[...new Set(items.map(x=>x.series))];
+const title={'test_photos':'Контроль','sweep-input':'COCO128','picsum-input':'Picsum'};
+const name=row=>(title[row.series]||row.series)+'  ·  '+(row.series==='test_photos'?row.name.split('.')[0]:'№ '+row.index);
+const groups=[['Все рисунки',found],['Без силуэта',items.filter(r=>!r.drawing)],...series.map(k=>[title[k]||k,items.filter(r=>r.series===k)])].filter(([,a])=>a.length);
+let visible=[],index=0,mode='new';
+const frame=get('frame'),strength=get('strength'),strip=get('strip');
+function adjust(){
+ const value=mode==='original'?0:Number(strength.value);
+ get('overlay').style.opacity=value/100;
+ get('value').textContent=value+'%';
+}
+function setMode(m){
+ const row=visible[index];
+ mode=m;
+ const src=m==='new'?row.drawing:m==='before'?row.prior:null;
+ if (src) get('overlay').src=src;
+ get('overlay').hidden=!src;
+ strength.disabled=!src;
+ if (src && +strength.value===0) strength.value=100;
+ for(const id of ['new','before','original'])get(id).setAttribute('aria-pressed',String(m===id));
+ adjust();
+}
+function show(i){
+ index=(i+visible.length)%visible.length;
+ const row=visible[index];
+ get('base').src=row.original;
+ get('label').textContent=name(row)+(row.drawing?'':'  ·  Пропуск');
+ get('position').textContent=(index+1)+' / '+visible.length;
+ get('new').disabled=!row.drawing;
+ get('before').disabled=!row.prior;
+ get('explain').textContent=!row.drawing?'Не нашлось цельной поверхности для этой позы.':row.prior?'Удерживай фото, чтобы убрать штрихи. Отпусти, чтобы вернуть.':'На этом кадре в версии 0.3 рисунка не было.';
+ setMode(!row.drawing?'original':mode==='before'&&row.prior?'before':'new');
+ for(const [j,btn] of [...strip.children].entries())btn.setAttribute('aria-pressed',String(index===j));
+ const target=strip.children[index];
+ strip.scrollLeft=target.offsetLeft-strip.offsetLeft-(strip.clientWidth-target.offsetWidth)/2;
+}
+function change(){
+ visible=groups[Number(get('group').value)][1];
+ strip.replaceChildren();
+ visible.forEach((row,i)=>{
+  const btn=document.createElement('button'),pic=new Image(),tag=document.createElement('span');
+  btn.title=name(row);btn.setAttribute('aria-label',name(row));
+  pic.loading='lazy';pic.alt='';pic.src=row.original;
+  tag.textContent=row.index;
+  btn.append(pic,tag);btn.onclick=()=>show(i);strip.append(btn);
+ });
+ show(0);
+}
+for (const [i,[title,list]] of groups.entries())get('group').add(new Option(title+'  ·  '+list.length,String(i)));
+get('group').onchange=change;
+for(const id of ['new','before','original'])get(id).onclick=()=>setMode(id);
+strength.oninput=adjust;
+get('next').onclick=()=>show(index+1);
+get('prev').onclick=()=>show(index-1);
+frame.onpointerdown=e=>{if(e.button===0){frame.setPointerCapture(e.pointerId);frame.classList.add('held')}};
+for(const event of ['pointerup','lostpointercapture','pointercancel','blur'])frame.addEventListener(event,()=>frame.classList.remove('held'));
+frame.oncontextmenu=e=>e.preventDefault();
+document.onkeydown=e=>{
+ if (['INPUT','SELECT'].includes(e.target.tagName))return;
+ if(e.key==='ArrowRight')show(index+1);
+ if(e.key==='ArrowLeft')show(index-1);
+ if(e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();frame.classList.add('held')}
+};
+document.onkeyup=e=>{if(e.code==='Space')frame.classList.remove('held')};
+window.onblur=()=>frame.classList.remove('held');
+get('summary').textContent=series.map(k=>(title[k]||k)+'  '+found.filter(r=>r.series===k).length+' из '+items.filter(r=>r.series===k).length).join('     ·     ');
+change();
+</script>
+</html>
