@@ -1,28 +1,28 @@
 {
   "local_mountain": {
-    "near_edge_pct": 34.7,
-    "shifted_median_pct": 27.0,
-    "shifted_max_pct": 31.5
+    "near_edge_pct": 34.2,
+    "shifted_median_pct": 26.2,
+    "shifted_max_pct": 30.8
   },
   "local_coffee": {
-    "near_edge_pct": 56.3,
-    "shifted_median_pct": 57.3,
-    "shifted_max_pct": 63.8
+    "near_edge_pct": 55.7,
+    "shifted_median_pct": 59.4,
+    "shifted_max_pct": 67.3
   },
   "local_circuit": {
-    "near_edge_pct": 57.1,
-    "shifted_median_pct": 54.8,
-    "shifted_max_pct": 72.4
+    "near_edge_pct": 54.6,
+    "shifted_median_pct": 53.9,
+    "shifted_max_pct": 72.8
   },
   "repeat_mountain": {
-    "near_edge_pct": 42.9,
-    "shifted_median_pct": 28.8,
-    "shifted_max_pct": 36.2
+    "near_edge_pct": 42.1,
+    "shifted_median_pct": 28.4,
+    "shifted_max_pct": 34.9
   },
   "repeat_coffee": {
-    "near_edge_pct": 53.1,
-    "shifted_median_pct": 60.3,
-    "shifted_max_pct": 67.6
+    "near_edge_pct": 54.3,
+    "shifted_median_pct": 56.3,
+    "shifted_max_pct": 64.0
   },
   "auto_mountain": {
     "near_edge_pct": 45.5,

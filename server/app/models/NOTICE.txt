@@ -1,0 +1,18 @@
+DrawDragon 0.3.0 includes two modified local inference models.
+
+salient.onnx
+U²-Net (Xuebin Qin et al.), Apache License 2.0, see u2net.txt.
+https://github.com/xuebinqin/U-2-Net
+U2NETP ONNX distribution from rembg (Daniel Gatis), MIT, see rembg.txt.
+https://github.com/danielgatis/rembg/releases/download/v0.0.0/u2netp.onnx
+Original SHA-256 309c8469258dda742793dce0ebea8e6dd393174f89934733ecc8b14c76f4ddd8
+Modified by DrawDragon. Static spatial input and output metadata were changed
+from 320 by 320 to 160 by 160 to limit CPU and memory use on Android.
+
+face.onnx and anchors.npz
+Ultra-Light-Fast-Generic-Face-Detector-1MB (Linzaer), MIT, see face.txt.
+https://github.com/Linzaer/Ultra-Light-Fast-Generic-Face-Detector-1MB/blob/master/models/onnx/version-RFB-320.onnx
+Original SHA-256 34cd7e60aeff28744c657de7a3dc64e872d506741de66987f3426f2b79f88017
+Modified by DrawDragon. The graph exposes scores and raw offsets (460).
+The anchor arrays (465 and 467) are stored separately. subjects.py decodes
+the boxes in NumPy for compatibility with the Android OpenCV build.

@@ -36,10 +36,18 @@
   figcaption { padding-bottom:6px; font-size:14px }
   figure img { width:100%; object-fit:contain; background:#172224; max-height:61vh; display:block; border-radius:5px }
   .pair.single { grid-template-columns:1fr }
+  .pair.triple { grid-template-columns:repeat(3,minmax(0,1fr)) }
+  .detail { margin:6px 2px 0; font-size:14px; color:#40564c }
+  dialog:has(.triple) { width:min(1550px,96%) }
+  #credit { font-size:14px }
+  #summary { font-variant-numeric:tabular-nums }
+  #themes { padding-bottom:14px }
+  #themes button { font-size:14px; padding:6px 10px }
   dialog section { justify-content:space-between }
   @media(max-width:680px) {
     main { margin:16px auto }
-    .pair { grid-template-columns:1fr }
+    .pair, .pair.triple { grid-template-columns:1fr }
+    .pair.triple img { max-height:20vh }
     dialog { padding:10px }
     figure img { max-height:33vh }
     nav, .caption, button { font-size:14px }
@@ -54,33 +62,51 @@
     <section id="filters" aria-label="Фильтр результатов"></section>
     <label><input id="originals" type="checkbox">Показать оригиналы</label>
   </nav>
+  <section id="themes" aria-label="Тип дракона"></section>
   <div id="grid"></div>
-  <p>Фотографии из <a href="https://docs.ultralytics.com/datasets/detect/coco128/">COCO128</a>. Один запуск на кадр в эмуляторе. Категория «С рисунком» означает, что приложение вернуло PNG. Время включает запись и копирование результата.</p>
+  <p>Фотографии из <a id="source" href="https://docs.ultralytics.com/datasets/detect/coco128/">COCO128</a>. Один запуск на кадр в эмуляторе. Категория «С рисунком» означает, что приложение вернуло PNG. Время включает запись и копирование результата.</p>
 </main>
 <dialog>
   <header><h2 id="title"></h2><button id="close">Закрыть</button></header>
   <div class="pair">
     <figure><figcaption>Оригинал</figcaption><img id="input" alt="Исходная фотография"></figure>
-    <figure id="after"><figcaption>Результат Android</figcaption><img id="output" alt="Рисунок поверх фото"></figure>
+    <figure id="previous" hidden><figcaption>Версия 0.2.0</figcaption><img id="old" alt="Результат прошлой версии"></figure>
+    <figure id="after"><figcaption id="current">Результат Android</figcaption><img id="output" alt="Рисунок поверх фото"></figure>
   </div>
   <p id="comment"></p>
+  <p id="support" class="detail"></p>
+  <a id="credit" hidden rel="noopener" target="_blank"></a>
   <section><button id="back">← Назад</button><a id="download" download>Сохранить PNG</a><button id="next">Вперёд →</button></section>
 </dialog>
 <script>
   const photos = /*DATA*/;
   const get = id => document.getElementById(id);
+  const families = {feather:"Перьевой",membrane:"Перепончатый",hatchling:"Пушистый",serpent:"Змеевидный",armored:"Панцирный"};
+  const actions = {ridge:"вытянулся вдоль гребня",glide:"планирует",perch:"сидит на опоре",reach:"тянется",climb:"карабкается",sleep:"свернулся",peek:"выглядывает"};
+  const detail = row => row.family ? families[row.family]+" · "+actions[row.pose] : "";
+  if (photos[0].author) {
+    get("source").href="https://picsum.photos/";
+    get("source").textContent="Lorem Picsum";
+  }
+  if ("family" in photos[0]) {
+    get("current").textContent="Версия 0.3.0";
+    document.querySelector("header b").textContent="0.3.0 · Android 10 · без сети";
+  }
   const modal = document.querySelector("dialog");
   const count = status => photos.filter(row => row.status === status).length;
   const times = photos.filter(row => row.result).map(row => row.ms).sort((a,b) => a-b);
   const summary = [photos.length+" снимков", count("drawn")+" с рисунком", count("miss")+" без силуэта",
       (photos.length - count("drawn") - count("miss"))+" ошибок"];
-  if (times.length) summary.push("медиана для рисунка "+times[Math.floor(times.length/2)]+" мс");
+  if (times.length) summary.push("медиана для рисунка "+((times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2)+" мс");
   get("summary").textContent = summary.join("  ·  ");
   const filters = [
     ["Все", row => true],
     ["С рисунком", row => row.result],
     ["Без силуэта", row => row.status === "miss"],
     ["С разбором", row => row.note],
+    ["Появился рисунок", row => row.previous==="miss" && row.result],
+    ["Был только в 0.2", row => row.before && row.status==="miss"],
+    ["Обе версии", row => row.before && row.result],
   ];
   let visible = photos;
   let selected = 0;
@@ -89,13 +115,24 @@
     const row = visible[selected];
     get("title").textContent = "№ "+row.index+" · "+row.source+" · "+row.ms+" мс";
     get("input").src = row.original;
-    document.querySelector(".pair").classList.toggle("single",!row.result);
+    document.querySelector(".pair").classList.toggle("single",!row.result && !row.before);
+    document.querySelector(".pair").classList.toggle("triple",!!(row.result && row.before));
+    get("previous").hidden = !row.before;
+    if (row.before) get("old").src=row.before;
+    get("credit").hidden = !row.author;
+    if (row.author) {
+      get("credit").textContent="Фото · "+row.author+" на Unsplash";
+      get("credit").href=row.url;
+    }
     get("after").hidden = get("download").hidden = !row.result;
     if (row.result) {
       get("output").src = get("download").href = row.result;
       get("download").download = "DrawDragon-"+row.index+".png";
     }
-    get("comment").textContent = row.note || (row.result ? "" : statusText(row));
+    const parts=[detail(row),row.candidates && row.candidates+" проб позы",row.previous==="miss" && "В 0.2.0 пропуск",!row.result && statusText(row),row.note];
+    get("comment").textContent=parts.filter(Boolean).join(" · ");
+    const support = (label,e) => e && label+" рядом с контурами "+e.near_pct+"%, после сдвига "+e.shifted_pct+"%";
+    get("support").textContent = [support("0.2",row.baseline_edges),support("0.3",row.edges)].filter(Boolean).join("  ·  ");
     if (!modal.open) modal.showModal();
   }
   function statusText(row) {
@@ -104,7 +141,7 @@
   }
   function filter(index) {
     visible = photos.filter(filters[index][1]);
-    [...get("filters").children].forEach((el,i) => el.setAttribute("aria-pressed",i===index));
+    [...document.querySelectorAll("#filters button,#themes button")].forEach((el,i) => el.setAttribute("aria-pressed",i===index));
     const grid = get("grid");
     grid.replaceChildren();
     visible.forEach((row,i) => {
@@ -116,6 +153,12 @@
       button.querySelector("span").textContent = row.ms+" мс";
       button.addEventListener("click",() => show(i));
       card.append(button);
+      if (row.family) {
+        const description=document.createElement("p");
+        description.className="detail";
+        description.textContent=detail(row);
+        card.append(description);
+      }
       if (row.note) {
         const p = document.createElement("p");
         p.className = "note";
@@ -131,13 +174,15 @@
       el.src = get("originals").checked ? visible[i].original : visible[i].result || visible[i].original;
     });
   }
+  const primary=filters.length;
+  for (const [family,name] of Object.entries(families)) filters.push([name,row=>row.family===family]);
   filters.forEach(([label,test],i) => {
     const n = photos.filter(test).length;
     const btn = document.createElement("button");
     btn.hidden = !n;
     btn.textContent = label+" · "+n;
     btn.onclick = () => filter(i);
-    get("filters").append(btn);
+    get(i<primary?"filters":"themes").append(btn);
   });
   get("originals").onchange = updateImages;
   get("next").onclick = () => show(selected+1);

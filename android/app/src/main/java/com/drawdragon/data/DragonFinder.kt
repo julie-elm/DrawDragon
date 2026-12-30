@@ -1,7 +1,6 @@
 package com.drawdragon.data
 
 import android.content.Context
-import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.net.Uri
 import com.caverock.androidsvg.SVG
@@ -17,7 +16,12 @@ import java.io.File
 object DragonFinder {
     private val lock = Mutex()
 
-    suspend fun find(context: Context, source: Uri, variant: Int): File? = withContext(Dispatchers.Default) {
+    suspend fun find(
+        context: Context,
+        source: Uri,
+        variant: Int,
+        onDrawing: ((String) -> Unit)? = null,
+    ): File? = withContext(Dispatchers.Default) {
         lock.withLock {
             if (!Python.isStarted()) {
                 Python.start(AndroidPlatform(context.applicationContext))
@@ -25,11 +29,14 @@ object DragonFinder {
             val bitmap = ImageProcessor.decode(context, source)
             try {
                 val module = Python.getInstance().getModule("mobile")
+                val pixels = IntArray(bitmap.width * bitmap.height)
+                bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                 val paths = module.callAttr(
-                    "find_dragon", luminance(bitmap), bitmap.width, bitmap.height, variant
+                    "find_dragon", pixels, bitmap.width, bitmap.height, variant
                 ).toString()
                 ensureActive()
                 if (paths.isEmpty()) return@withLock null
+                onDrawing?.invoke(paths)
 
                 SVG.getFromString(paths).renderToCanvas(Canvas(bitmap))
                 ResultStore.saveGenerated(context, bitmap)
@@ -37,21 +44,5 @@ object DragonFinder {
                 bitmap.recycle()
             }
         }
-    }
-
-    private fun luminance(bitmap: Bitmap): ByteArray {
-        val result = ByteArray(bitmap.width * bitmap.height)
-        val row = IntArray(bitmap.width)
-        for (y in 0 until bitmap.height) {
-            bitmap.getPixels(row, 0, row.size, 0, y, row.size, 1)
-            for (x in row.indices) {
-                val pixel = row[x]
-                val r = (pixel shr 16) and 255
-                val g = (pixel shr 8) and 255
-                val b = pixel and 255
-                result[y * row.size + x] = ((19595 * r + 38470 * g + 7471 * b + 32768) shr 16).toByte()
-            }
-        }
-        return result
     }
 }

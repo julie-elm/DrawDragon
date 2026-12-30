@@ -13,7 +13,11 @@ if TYPE_CHECKING:
     from PIL import Image
 
 from .contours import SVG, follow, gradients
-from .silhouette import Pose, band, circles, coherence, enclosure, ring_contour, select_pose
+from .pencil import accepted, echo
+from .poses import propose
+from .proportions import ARMORED, FEATHER, HATCHLING, MEMBRANE, SERPENT
+from .silhouette import Pose
+from .subjects import analyze
 
 
 def point(x, y):
@@ -73,25 +77,32 @@ class Drawing:
         command = {2: "L", 3: "Q", 4: "C"}[len(pts)]
         d = "M" + xy(pts[0]) + command + " ".join(xy(p) for p in pts[1:])
         tone = color or self.tone(pts)
+        pressure = 0.97 + 0.15 * np.sin(0.29 * pts[0][0] + 0.37 * pts[-1][1])
         if width < 1:
-            self.path(d, width, opacity, tone)
+            self.path(d, width * pressure, opacity * pressure, tone)
             return
         # A narrow return curve gives the stroke a pressure peak and tapered ends.
         length = np.linalg.norm(pts[-1] - pts[0])
         if length < 2:
             return
         normal = perpendicular(pts[-1] - pts[0]) / length
-        shade = normal * self.scale * width
+        shade = normal * self.scale * width * pressure
         if tone == "#c8c8c8":
-            self.path(d, width + 1.5, opacity * 0.72, "#080b10")
+            self.path(d, width + 1.42, opacity * 0.78, "#080808")
+        elif width > 1.5:
+            self.path(d, width + 1.36, opacity * 0.19, "#e8e8e8")
         controls = list(pts[1:-1]) or [(pts[0] + pts[-1]) * 0.5]
         reverse = "Q" if len(controls) == 1 else "C"
         back = " ".join(xy(q + shade * (1.9 if len(controls) == 1 else 1.23)) for q in reversed(controls))
         self.path(d + reverse + back + " " + xy(pts[0]) + "Z", 0.46, opacity, tone, True)
-        if length > self.scale * 88:
-            echo = "M" + xy(pts[0] + shade * 0.66) + reverse
-            echo += " ".join(xy(q - shade * 1.52) for q in controls) + " " + xy(pts[-1])
-            self.path(echo, 0.86, opacity * 0.51, tone)
+        if length > self.scale * 47:
+            grain = echo(pts, normal, width * self.scale)
+            self.path("M" + " ".join(xy(q) for q in grain), 0.84, opacity * 0.52, tone)
+            if width > 1.5:
+                # A drier, discontinuous pass on the opposite edge.
+                for run in (grain[1:4], grain[5:9]):
+                    flecks = run + normal * width * 1.35 * self.scale
+                    self.path("M" + " ".join(xy(q) for q in flecks), 0.75, opacity * 0.43, tone)
 
     def trace(self, pts, width=1.5, opacity=0.64):
         for run in follow(np.array(pts), self.fields, max(3, round(8 * self.scale))):
@@ -117,20 +128,40 @@ class Frame:
         return self.origin + self.along * s + self.across * t
 
 
-def muzzle(draw, frame, asleep=False):
+def muzzle(draw, frame, asleep=False, young=False):
     """Eyes, brows and jaw are relative to the measured skull-to-snout axis."""
     p = frame
     ink = draw.tone([p(0.22, 0.2), p(0.38, 0.31), p(0.81, 0.18)])
-    dark = ink if asleep else "#101014"
-    pale = "#dedede"
+    dark = ink if asleep else "#101010"
+    pale = "#e8e8e8"
     weight = float(np.clip(np.linalg.norm(frame.along) / (95 * draw.scale), 1.45, 2.25))
     c = draw.curve
+    # A hatchling's shorter, deeper skull carries a rounder, softer eye.
+    if young and not asleep:
+        center = p(0.323, 0.265)
+        radius = np.linalg.norm(frame.along) * 0.087
+        left = center - point(radius, 0)
+        right = center + point(radius, 0)
+        draw.path(
+            f"M{xy(left)} Q{xy(center - point(0, 1.67 * radius))} {xy(right)} Q{xy(center + point(0, 1.7 * radius))} {xy(left)}Z",
+            0.8,
+            0.93,
+            dark,
+            True,
+        )
+        glint = center - 0.32 * point(radius, radius)
+        draw.path(
+            f"M{xy(glint)} L{xy(glint + 0.16 * point(radius, 0))}",
+            max(1.0, 0.48 * radius / draw.scale),
+            1,
+            pale,
+        )
     # Brow, almond eye and pupil.
     c(p(0.09, 0.08), p(0.18, 0.24), p(0.31, 0.18), p(0.46, 0.22), width=weight * 1.35, color=dark)
     c(p(0.11, 0.06), p(0.24, 0.17), p(0.36, 0.15), width=weight * 0.65, opacity=0.76, color=ink)
     if asleep:
         c(p(0.2, 0.25), p(0.28, 0.4), p(0.43, 0.23), width=weight * 1.25, color=dark)
-    else:
+    elif not young:
         d = (
             f"M{xy(p(0.215, 0.192))} Q{xy(p(0.29, 0.215))} {xy(p(0.406, 0.217))}"
             f" Q{xy(p(0.265, 0.405))} {xy(p(0.215, 0.192))} Z"
@@ -160,6 +191,16 @@ def muzzle(draw, frame, asleep=False):
     c(p(0.75, 0.318), p(0.6, 0.569), p(0.39, 0.618), p(0.22, 0.565), width=weight * 0.72, opacity=0.7)
     for x, y, size in [(0.78, 0.294, 0.098), (0.674, 0.362, 0.063), (0.52, 0.441, 0.047)]:
         c(p(x, y), p(x + 0.012, y + size), p(x + 0.048, y - 0.024), width=weight * 0.71, color=ink)
+    if young:
+        # Tufts sweep away from the face and shorten towards the jaw.
+        for i in range(6):
+            t = i / 6
+            root = p(0.08 + 0.17 * t * t, 0.18 + 0.38 * t)
+            tip = p(-0.29 + 0.39 * t * t - 0.046 * np.cos(i * 5), 0.18 + 0.63 * t)
+            bend = p(-0.06 + 0.23 * t * t, 0.28 + 0.44 * t)
+            c(root, bend, tip, width=1.27, opacity=0.82)
+            c(tip, bend + 0.08 * frame.across, root + 0.1 * frame.across, width=0.86, opacity=0.62)
+        return
     # The cheek fin sweeps back from the temple.
     for i in range(2):
         start = p(0.14 - i * 0.015, 0.255 + i * 0.115)
@@ -222,7 +263,7 @@ def folded_leg(draw, root, joint, wrist, reach, far=False):
     )
     c(
         upper,
-        joint + 0.04 * u + 0.23 * v,
+        joint + 0.06 * u + 0.17 * v,
         wrist - 0.27 * u + 0.07 * v,
         wrist + 0.06 * v,
         width=weight,
@@ -311,14 +352,43 @@ def shade_plume(draw, base, mid, tip, lower, opacity):
     draw.path(shade, 0.27, opacity, "#1b191e", True)
 
 
+def fit_wing(draw, root, along, lift, profile):
+    """Fit span and lift together, favouring long edges parallel to the wing."""
+    s = np.linspace(0.05, 1, 55)
+    scales = np.array([(a, b) for a in (0.82, 0.91, 1, 1.075) for b in (0.68, 0.82, 1, 1.12)])
+    shape = (
+        root
+        + scales[:, 0, None, None] * s[None, :, None] * along
+        + scales[:, 1, None, None] * profile(s)[None, :, None] * lift
+    )
+    tangent = np.gradient(shape, axis=1)
+    normal = np.stack([-tangent[:, :, 1], tangent[:, :, 0]], axis=2)
+    normal /= np.maximum(1e-6, np.linalg.norm(normal, axis=2, keepdims=True))
+    probes = shape[:, :, None, :] + normal[:, :, None, :] * np.arange(-3, 4)[None, None, :, None]
+    x, y = np.rint(probes).astype(int).transpose(3, 0, 1, 2)
+    h, w = draw.gray.shape
+    valid = (x > 0) & (y > 0) & (x < w) & (y < h)
+    x, y = x.clip(0, w - 1), y.clip(0, h - 1)
+    dx, dy, edges = [field[y, x] for field in draw.fields]
+    projected = abs(dx * normal[:, :, 0, None] + dy * normal[:, :, 1, None])
+    matches = (valid & (edges > 32) & (projected > 20) & (projected > 0.83 * np.hypot(dx, dy))).any(axis=2)
+    score = matches.mean(axis=1) + (matches[:, :-1] & matches[:, 1:]).mean(axis=1)
+    score -= 0.65 * abs(scales - 1).sum(axis=1)
+    score -= 2 * (~valid.all(axis=(1, 2)))
+    best = score.argmax()
+    return scales[best, 0] * along, scales[best, 1] * lift
+
+
 def wing_fan(draw, root, along, lift, count):
     """Build the arched wing as two overlapping rows on one continuous leading edge."""
-    p = Frame(root, along, lift)
     c = draw.curve
     dark, silver = "#201e23", "#dedbda"
 
     def leading(s):
         return 0.86 * np.sin(s * 2.31) + 0.07 * s
+
+    along, lift = fit_wing(draw, root, along, lift, leading)
+    p = Frame(root, along, lift)
 
     def chord(s, depth):
         f = np.clip((s - 0.13) / 0.72, 0.0, 1.0)
@@ -508,7 +578,7 @@ def stretched(gray: np.ndarray, pose: Pose, variant: int):
     draw.trace([at(x) for x in range(tail, nose, 6)], 2.3, 0.76)
     draw.trace([at(x, 1) for x in range(hip, nose, 5)], 1.8, 0.74)
     # Keep a long neck between the shoulder and the small, tapered skull.
-    skull = at(brow + 0.39 * span)
+    skull = at(nose - np.clip(FEATHER.head * (nose - tail), 0.54 * span, 0.72 * span))
     folded = variant % 3 == 1
     snout = at(nose, 0.23 if folded else 0)
     axis = snout - skull
@@ -690,7 +760,9 @@ def curled(gray, circle, shape, angle):
     # The longest inner fold sets the tilt of the resting pose.
     tilt = np.radians(np.clip(angle - 48, -35, 35))
     axis = radius * point(np.cos(tilt), np.sin(tilt))
-    p = Frame(center, axis, perpendicular(axis))
+    # Fit the paw and folded head into the available vertical diameter.
+    cross = shape[(round(np.degrees(tilt)) + np.array([90, 270])) % 360].mean()
+    p = Frame(center, axis, perpendicular(axis) * np.clip(cross / 0.72, 0.64, 1.08))
 
     def ring(degrees, offset=0):
         a = np.radians(degrees) + tilt
@@ -706,8 +778,8 @@ def curled(gray, circle, shape, angle):
     head = p(-0.042, -0.125)
     nose = ring(34, -0.115)
     direction = nose - head
-    face = Frame(head, direction, 0.62 * perpendicular(direction))
-    muzzle(draw, face, asleep=True)
+    face = Frame(head, direction, 0.59 * HATCHLING.build * perpendicular(direction))
+    muzzle(draw, face, asleep=True, young=True)
     c(face(0.05, 0.5), p(-0.36, -0.09), p(-0.34, -0.44), ring(262, -0.008), width=1.75, color=dark)
     c(
         face(0.02, 0.58),
@@ -756,35 +828,329 @@ class NoSilhouette(ValueError):
 
 
 def locate(photo: Image.Image, variant: int = 0) -> Drawing:
-    return locate_gray(np.asarray(photo.convert("L")), variant)
+    return locate_rgb(np.asarray(photo.convert("RGB")), variant)
+
+
+def locate_rgb(rgb: np.ndarray, variant: int = 0) -> Drawing:
+    return from_scene(analyze(rgb), variant)
 
 
 def locate_gray(gray: np.ndarray, variant: int = 0) -> Drawing:
-    if min(gray.shape) < 80 or gray.std() < 5:
+    return locate_rgb(cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB), variant)
+
+
+def membrane(draw, pose, root):
+    """Folds hang between four digits. The thumb and all digits share the wrist."""
+    c = draw.curve
+    scale = pose.length
+    a, d = pose.axis * scale, pose.down * scale
+    rise = np.dot(pose.wing[1] - root, pose.down)
+    span, lift = fit_wing(
+        draw,
+        root,
+        -0.5 * a,
+        rise * pose.down,
+        lambda s: np.interp(s, [0, 0.23, 0.55, 1], [0, 1, 0.97, 0.44]),
+    )
+    tip = root + span + lift * 0.44
+    wrist = root + span * 0.224 + lift
+    if pose.action in ("reach", "climb"):
+        wrist -= 0.035 * d
+    hinge = root - 0.083 * a - 0.023 * d
+    thumb = wrist + 0.045 * a - 0.025 * d
+    c(root, hinge, wrist + 0.06 * a, wrist, width=2.3)
+    c(root - 0.012 * a, hinge - 0.007 * d, wrist + 0.037 * a, wrist, width=1.38)
+    c(wrist, wrist + 0.012 * a - 0.042 * d, thumb, width=1.76)
+    c(thumb, thumb - 0.042 * a + 0.023 * d, wrist, width=1.12)
+    # The far wing disappears behind the leading edge.
+    far = wrist + 0.117 * a + 0.034 * d
+    c(root, root + 0.034 * a - 0.089 * d, far, width=1.7)
+    c(far, far - 0.061 * a - 0.045 * d, wrist, width=1.5)
+    c(root + 0.023 * a - 0.036 * d, far - 0.037 * a + 0.005 * d, far, width=1.1)
+    # A thickened leading edge and a long outer finger place the wrist
+    # off centre. Folds shorten and crowd together towards the flank.
+    shade_plume(draw, hinge, wrist + 0.055 * a, wrist, -0.023 * a, 0.27)
+    last = hinge
+    for i in range(1, 5):
+        t = (i / 4) ** 1.39
+        end = hinge * (1 - t) + tip * t + d * (0.069 * np.sin(t * np.pi))
+        bend = (wrist + end) * 0.5 - d * (0.012 + 0.058 * t * t) - 0.082 * a * t
+        c(wrist, bend, end, width=2.25 if i == 4 else 1.28)
+        arc = 0.47 * end + 0.53 * last - d * (0.018 + 0.05 * t)
+        shade_plume(draw, wrist, bend, end, 0.012 * d + 0.012 * a, 0.29)
+        for k in range(8):
+            seed = quadratic(wrist, bend, end, 0.055 + 0.067 * k)
+            c(seed, seed + (last - seed) * (0.12 - 0.01 * k), width=0.91, opacity=0.56)
+        if i == 4:
+            draw.trace([quadratic(wrist, bend, end, r) for r in np.linspace(0, 1, 22)], 1.37, 0.64)
+            c(wrist - 0.003 * d, bend - 0.018 * d, end, width=1.36, opacity=0.8)
+        c(last, arc, end, width=1.52)
+        for j in range(1, 5):
+            seed = quadratic(last, arc, end, 0.07 * j)
+            c(seed, seed + (wrist - seed) * (0.16 - 0.02 * j), width=0.83, opacity=0.55)
+        last = end
+
+
+def gripping_limb(draw, root, elbow, wrist, foot, down, far):
+    """The paw follows the edge tangent, while both bones share the same elbow."""
+    c = draw.curve
+    scale = np.linalg.norm(foot)
+    shade = draw.tone([root, elbow, wrist])
+    alpha = 0.60 if far else 0.92
+    thigh = elbow - root
+    shin = wrist - elbow
+    normal = perpendicular(thigh) * scale / max(1, np.linalg.norm(thigh))
+    calf = perpendicular(shin) * scale / max(1, np.linalg.norm(shin))
+    if np.dot(calf, normal) < 0:
+        calf = -calf
+    # Round off the shoulder, then taper through the elbow and wrist.
+    normal *= 1.53 if far else 1.78
+    calf *= 1.37
+    for side in (-1, 1):
+        outside = elbow + side * 0.108 * (normal + calf)
+        c(
+            root + 0.15 * side * normal,
+            root + 0.27 * thigh + (0.46 * side + 0.095) * normal,
+            elbow - 0.14 * thigh + 0.105 * side * normal,
+            outside,
+            width=1.96,
+            opacity=alpha,
+            color=shade,
+        )
+        c(
+            outside,
+            elbow + 0.26 * shin + (0.21 * side - 0.09) * calf,
+            wrist - 0.23 * shin + (0.106 * side - 0.04) * calf,
+            wrist + 0.075 * side * calf,
+            width=1.68,
+            opacity=alpha,
+            color=shade,
+        )
+    shade_plume(draw, root, root + 0.47 * thigh, elbow, normal * 0.35, 0.27)
+    c(
+        root - 0.15 * normal,
+        root - 0.26 * thigh,
+        root + 0.15 * normal,
+        width=1.27,
+        opacity=alpha * 0.78,
+        color=shade,
+    )
+    shade_plume(draw, elbow, elbow + 0.34 * shin - 0.09 * calf, wrist, -0.14 * calf, 0.25)
+    for i in range(4):
+        base = root + (0.24 + 0.09 * i) * thigh
+        c(base - 0.13 * normal, base + 0.14 * thigh + 0.07 * normal, width=0.9, opacity=0.61, color=shade)
+    pad = down * scale
+    c(wrist - 0.1 * pad, wrist + 0.35 * foot - 0.16 * pad, wrist + 0.61 * foot, width=1.83, color=shade)
+    for t in (0.19, 0.4, 0.6):
+        toe = wrist + t * foot
+        c(
+            toe - 0.17 * foot,
+            toe + 0.12 * foot - 0.22 * pad,
+            toe + 0.17 * foot + 0.16 * pad,
+            width=1.67,
+            color=shade,
+        )
+        c(toe + 0.17 * foot + 0.16 * pad, toe + 0.05 * foot, toe, width=0.95, color=shade)
+
+
+def articulated(scene, pose):
+    draw = Drawing(scene.gray)
+    c = draw.curve
+    L = pose.length
+    draw.scale = float(np.clip(L / 390, 1.02, 1.54))
+    a = pose.axis
+    v = pose.down
+    u = a * L
+    d = v * L
+    tail, curve, hip, back, shoulder, skull, nose = pose.spine
+    family = pose.family
+    top = pose.subject.top
+    bottom = pose.subject.bottom
+    if pose.flipped:
+        top, bottom = top[::-1], bottom[::-1]
+
+    # Back, belly and tail are supported by the same measured object.
+    draw.trace(top[5:93:2], 2.15, 0.66)
+    if pose.action != "peek":
+        # A distant second edge belongs to the rest of the object.
+        close = np.linalg.norm(bottom - top, axis=1) < 0.38 * L
+        for indices in np.split(np.arange(101), np.flatnonzero(np.diff(close)) + 1):
+            if len(indices) > 10 and close[indices[0]]:
+                draw.trace(bottom[indices[::2]], 1.52, 0.62)
+    c(tail, curve - 0.014 * d, hip - 0.095 * u, hip + 0.035 * d, width=1.95, opacity=0.71)
+    c(tail, curve + 0.065 * d, hip + 0.071 * d, width=1.65, opacity=0.77)
+    if pose.action == "peek":
+        c(hip, back - 0.08 * d, shoulder - 0.1 * u, shoulder, width=1.84)
+        c(curve, tail - 0.03 * u, tail - 0.043 * d, tail + 0.078 * u - 0.08 * d, width=1.79)
+        c(tail + 0.078 * u - 0.08 * d, tail - 0.01 * d, tail + 0.014 * u, width=1.24)
+    elif family is SERPENT or pose.action == "climb":
+        start = tail
+        for i in (8, 15, 22, 29, 36):
+            reach = np.linalg.norm(bottom[i] - top[i])
+            end = top[i] + v * min(reach, 0.19 * L)
+            c(start, (start + end) * 0.5 + 0.026 * d, end, width=2.1)
+            c(start - 0.012 * d, (start + end) * 0.5 - 0.01 * d, end - 0.011 * d, width=1.0, opacity=0.72)
+            start = end
+        plume(
+            draw, start, start + 0.11 * u + 0.035 * d, start + 0.145 * u - 0.018 * d, 0.025 * d, weight=1.7
+        )
+    else:
+        for i in (-1, 0, 1):
+            plume(
+                draw,
+                tail + 0.075 * u,
+                tail + 0.014 * u + i * 0.024 * d,
+                tail - 0.014 * u + i * 0.026 * d,
+                0.011 * d,
+                weight=1.22,
+            )
+    # Continuous curves carry the eye from the tail through the limb roots,
+    # including areas where the photographed surface loses contrast.
+    belly = back + d * (0.088 + 0.021 * family.build)
+    c(hip + 0.071 * d, belly, shoulder + 0.067 * d, width=1.81, opacity=0.85)
+    c(hip + 0.035 * d, back - 0.036 * d, shoulder, width=1.5, opacity=0.68)
+    shade_plume(draw, hip + 0.071 * d, belly, shoulder + 0.067 * d, -0.026 * d, 0.19)
+    for i in range(10):
+        t = 0.09 + 0.085 * i
+        pt = quadratic(hip + 0.071 * d, belly, shoulder + 0.067 * d, t)
+        c(pt, pt - 0.021 * d - 0.008 * u, pt - 0.026 * d + 0.006 * u, width=0.92, opacity=0.63)
+
+    # The upper and lower neck meet the jaw and the shoulder blade.
+    head_axis = nose - skull
+    length = max(np.linalg.norm(head_axis), 1.0)
+    normal = perpendicular(head_axis) / length
+    if np.dot(normal, v) < 0:
+        normal = -normal
+    height = np.clip(length * (0.87 if family is HATCHLING else 0.66 * family.build), 0.063 * L, 0.14 * L)
+    head = Frame(skull, head_axis, normal * height)
+    if pose.action == "peek":
+        c(shoulder - 0.034 * u, shoulder - 0.068 * u - 0.036 * d, skull - 0.044 * u, skull, width=2.05)
+        c(
+            shoulder + 0.067 * d,
+            shoulder + 0.117 * u + 0.061 * d,
+            shoulder + 0.06 * u - 0.056 * d,
+            head(0.18, 0.5),
+            width=1.91,
+        )
+        c(shoulder + 0.041 * d, shoulder + 0.077 * u, head(0.06, 0.61), width=1.04, opacity=0.62)
+    else:
+        bend = (skull + shoulder) * 0.5 - d * 0.04 * family.neck
+        c(shoulder, bend - 0.057 * d, skull - 0.057 * u, head(0.10, 0.033), width=1.65)
+        c(shoulder + 0.067 * d, bend + 0.13 * d, head(0.09, 0.76), head(0.38, 0.57), width=1.85)
+        for i in range(5):
+            p = quadratic(shoulder + 0.07 * d, bend + 0.10 * d, head(0.15, 0.55), 0.19 + 0.114 * i)
+            c(p - 0.026 * d, p - 0.013 * u - 0.016 * d, p, width=0.91, opacity=0.57)
+    c(skull, head(0.27, -0.11), head(0.58, 0.078), nose, width=1.89, opacity=0.89)
+    c(head(0.33, 0.56), head(0.67, 0.52), head(0.97, 0.24), width=1.63)
+    muzzle(draw, head, young=family is HATCHLING)
+    for j in range(2):
+        extent = (0.47 + 0.16 * j) * (0.65 if family is HATCHLING else 1.12)
+        plume(
+            draw,
+            head(0.09 * j, 0.09),
+            head(-0.2, -0.08 - 0.12 * j),
+            head(-extent, -0.06 - 0.27 * j),
+            normal * height * 0.091,
+            weight=1.65,
+        )
+    if family in (ARMORED, MEMBRANE, SERPENT):
+        for i in range(7):
+            j = 27 + 4 * i
+            peak = top[j] - d * (0.023 + 0.017 * np.sin(i * 0.7) ** 2) - 0.026 * u
+            c(top[j - 2], peak + 0.012 * d, peak, width=1.4)
+            c(peak, peak + 0.036 * u, top[j + 2], width=1.8)
+            if family is ARMORED:
+                for k in range(2):
+                    p = top[j] + (0.06 + 0.027 * k) * d
+                    c(p - 0.03 * u, p + 0.042 * d, p + 0.026 * u, width=1, opacity=0.67)
+
+    for i, (base, joint, wrist) in enumerate(pose.legs):
+        if pose.action == "peek":
+            if i < 2:
+                continue
+            anchor = wrist
+            palm = anchor + 0.007 * d
+            elbow = shoulder + (0.096 if i == 2 else -0.041) * u + 0.085 * d
+            c(shoulder + 0.02 * u, elbow, palm, width=2.24)
+            shade_plume(draw, shoulder, elbow, palm, 0.033 * d, 0.32)
+            c(shoulder - 0.012 * u, elbow - 0.02 * d, palm - 0.015 * u, width=1.42)
+            c(palm - 0.031 * u, palm - 0.014 * d, palm + 0.031 * u, width=1.9)
+            for j in range(3):
+                knuckle = palm + u * 0.021 * (j - 1)
+                claw = knuckle + 0.017 * u + (0.038 + 0.011 * (j % 2)) * d
+                c(knuckle - 0.009 * u, knuckle + 0.024 * u - 0.017 * d, claw, width=2)
+                c(claw, knuckle + 0.007 * u + 0.014 * d, knuckle, width=1.16)
+        else:
+            direction = a if pose.action != "glide" else -a
+            foot = direction * L * (0.052 if i % 2 == 0 else 0.066)
+            gripping_limb(draw, base, joint, wrist, foot, v, i % 2 == 0)
+
+    if pose.action == "peek":
+        resting_wings(draw, shoulder - 0.042 * u, -u * 0.26, -d * 0.136)
+    elif family.wings == "membrane":
+        membrane(draw, pose, shoulder)
+    elif family.wings == "fin":
+        for i in range(4):
+            tip = back - u * (0.14 + 0.03 * i) - d * (0.06 - 0.03 * i)
+            plume(draw, shoulder, back - 0.08 * d, tip, 0.019 * d, weight=1.55)
+    elif pose.action == "glide":
+        wing_fan(draw, shoulder, -u * 0.49, -d * 0.29, count=14)
+        wing_fan(draw, shoulder - 0.01 * u, u * 0.174, -d * 0.223, count=9)
+    else:
+        resting_wings(draw, shoulder, -u * 0.36, -d * 0.146)
+    return draw
+
+
+def from_scene(scene, variant=0):
+    if min(scene.gray.shape) < 80 or scene.gray.std() < 5:
         raise NoSilhouette("No clear edges")
-    options = []
-    for circle in circles(gray)[:6]:
-        quality, shape, angle = ring_contour(gray, circle)
-        if quality > 1.15:
-            options.append((quality * circle[0], circle, shape, angle))
-    if options:
-        options.sort(key=lambda row: row[0], reverse=True)
-        candidates = [item for item in options if item[0] >= options[0][0] * 0.85]
-        _, ring, shape, angle = candidates[variant % len(candidates)]
-        if len(candidates) == 1 and variant % 2:
-            angle = 180 - angle
-        return curled(gray, ring, shape, angle)
-    upper, lower, first, second = band(gray)
-    pose = select_pose(upper, lower)
-    if pose and min(first, second) > 0.3 and coherence(gray, pose) > 0.38:
-        return stretched(gray, pose, variant)
-    island = enclosure(gray)
-    if island is not None:
-        center, radii, thickness = island
-        radius = 0.72 * thickness
-        ring = (1.0, *center, radius)
-        angle = int(np.argmax(radii[:180]))
-        if variant % 2:
-            angle = 180 - angle
-        return curled(gray, ring, np.clip(radii / radius, 0.45, 1.33), angle)
-    raise NoSilhouette("No coherent boundary")
+    candidates, tried = propose(scene)
+    seen = set()
+    coils = []
+    choices = []
+    alternate_coil = None
+    for pose in candidates:
+        key = (id(pose.subject), pose.action, pose.family.name, pose.flipped)
+        if key in seen:
+            continue
+        if pose.action == "sleep":
+            ring, shape, angle = pose.auxiliary
+            center = np.array(ring[1:3])
+            if any(np.linalg.norm(center - c) < 0.64 * max(r, ring[3]) for c, r in coils):
+                continue
+            if pose.flipped:
+                angle = 180 - angle
+            draw = curled(scene.gray, ring, shape, angle)
+        elif pose.action == "ridge":
+            draw = stretched(scene.gray, pose.auxiliary, variant % 3)
+        else:
+            draw = articulated(scene, pose)
+        if not accepted(draw, scene.faces):
+            continue
+        seen.add(key)
+        if pose.action == "sleep":
+            coils.append((center, ring[3]))
+            if not choices:
+                # Prefer a different support. If there is only one enclosure,
+                # refit the head, feet and folded wing along the opposite arc.
+                alternate_coil = (ring, shape, 180 - angle if angle != 90 else 134)
+        for name, value in (
+            ("subject", pose.subject.kind),
+            ("family", pose.family.name),
+            ("pose", pose.action),
+            ("candidates", tried),
+        ):
+            draw.root.set("data-" + name, str(value))
+        if variant == 0 or (not choices and pose.action == "ridge" and variant == 1):
+            return draw
+        choices.append(draw)
+        if len(choices) > variant or len(choices) >= 4:
+            break
+    if len(choices) == 1 and alternate_coil and variant % 2:
+        opposite = curled(scene.gray, *alternate_coil)
+        if accepted(opposite, scene.faces):
+            opposite.root.attrib.update(choices[0].root.attrib)
+            return opposite
+    if choices:
+        return choices[variant % len(choices)]
+    raise NoSilhouette("No connected pose within frame")
