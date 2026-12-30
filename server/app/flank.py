@@ -40,10 +40,10 @@ class Flank:
         return self.origin + self.axis * (x * self.length / 200) + self.down * (top + f * (bottom - top))
 
 
-def profile(scene, subject, flip):
+def profile(scene, subject, flip, *, extended=False):
     length = subject.length
     size = max(scene.gray.shape)
-    if length < 0.43 * size:
+    if length < (0.32 if extended else 0.43) * size:
         return None
     t, b = subject.top, subject.bottom
     if flip:
@@ -55,7 +55,10 @@ def profile(scene, subject, flip):
     positions = np.arange(201)
     top = np.interp(positions, positions[::2], (t - origin) @ down)
     bottom = np.interp(positions, positions[::2], (b - origin) @ down)
-    if abs(axis[1]) > 0.70 or abs(axis[0]) < 0.66:
+    if extended:
+        if axis[1] > 0.70:
+            return None
+    elif abs(axis[1]) > 0.70 or abs(axis[0]) < 0.66:
         return None
     h, w = scene.gray.shape
     # Look for the belly on the next coherent, nearly parallel boundary.
@@ -119,9 +122,21 @@ def profile(scene, subject, flip):
     score = subject.quality + 0.26 * trace + 0.23 * length / size
     score += 1.1 * (thickness[brow] - thickness[nose]) / length
     score -= 1.1 * abs(np.median(thickness[occupied]) / length - 0.126)
-    score -= 0.62 * abs(axis[1])
+    score -= (0.17 if extended else 0.62) * abs(axis[1])
     score -= 0.7 * np.sum(abs(np.diff(slope[occupied]))) / length
-    if trace < 0.5 or score < 1.04:
+    if extended:
+        contour = bottom[occupied]
+        bx, by = (
+            (origin + axis * (positions[occupied] * length / 200)[:, None] + contour[:, None] * down)
+            .round()
+            .astype(int)
+            .T
+        )
+        lower_support = scene.near[by.clip(0, h - 1), bx.clip(0, w - 1)].mean()
+        if lower_support < 0.24 or np.ptp(contour) > 0.41 * length:
+            return None
+        score += 0.16 * (lower_support - 0.45)
+    if trace < 0.5 or score < (0.925 if extended else 1.04):
         return None
     return Flank(
         origin, axis, down, top, bottom, length, tail, hip, shoulder, brow, nose, float(score), subject.kind
@@ -131,13 +146,14 @@ def profile(scene, subject, flip):
 class Graphite:
     """Pressure, soft graphite and tiny light-catching strokes share a surface frame."""
 
-    def __init__(self, scene, p):
+    def __init__(self, scene, p, seed=None):
         self.body = p
+        self.adaptive = seed is not None
         self.draw = Drawing(scene.gray)
         self.draw.scale = np.clip(p.length / 670, 0.66, 1.8)
         self.dark = "#16141a"
         self.light = "#fcf9f2"
-        self.random = np.random.default_rng(sum((p.hip, p.brow, p.shoulder)))
+        self.random = np.random.default_rng(seed if seed is not None else p.hip + p.brow + p.shoulder)
         self.scale = self.draw.scale
 
     def line(self, *points, w=1.5, a=0.8, light=False):
@@ -147,6 +163,19 @@ class Graphite:
         length = np.linalg.norm(norm)
         if length < 0.45:
             return
+        if self.adaptive and w >= 1.15 and not light:
+            x, y = np.rint((start + end) * 0.5).astype(int)
+            gray = self.draw.gray
+            if 0 <= x < gray.shape[1] and 0 <= y < gray.shape[0] and gray[y, x] < 93:
+                # A faint chalk edge makes graphite legible on dark material.
+                if gray[y, x] < 52:
+                    tone = "#c0bdb3"
+                    a *= 0.65
+                else:
+                    direction = norm / length
+                    glow = "M" + xy(start - direction * self.scale) + "L" + xy(end - direction * self.scale)
+                    if len(points) == 2:
+                        self.draw.path(glow, 0.89, 0.31, "#ece4d7")
         norm /= length
         if len(points) == 2:
             points = (start, (start + end) * 0.5, end)
@@ -212,7 +241,7 @@ class Graphite:
             self.line(p(i, 0.018), p(i + 3, 0.03), w=0.96, a=0.53, light=True)
 
 
-def head(ink):
+def head(ink, pose="folded"):
     p = ink.body
     draw = ink.line
     brow, nose = p.brow, p.snout
@@ -244,11 +273,19 @@ def head(ink):
     def eye(s, t):
         return h(s + (cx - 9) * 0.012, t + (cy - 5) * 0.021)
 
+    sleepy = pose == "rest"
+    armored = pose in ("climb", "mantle")
     # Low brow, raised horn sheaths and a smaller second horn.
     for i in (1, 0):
         foot = h(0.15 - 0.12 * i, 0.095 + 0.13 * i)
         end = h(-0.41 - 0.14 * i, -0.158 + 0.13 * i)
         bend = foot - 0.265 * u + (0.065 + 0.074 * i) * v
+        if sleepy:
+            end = h(-0.34 + 0.017 * i, 0.051 + 0.17 * i)
+            bend = h(-0.113, 0.117 + 0.093 * i)
+        elif armored:
+            end = h(-0.31 - 0.16 * i, -0.37 + 0.24 * i)
+            bend = h(-0.188, -0.027 + 0.15 * i)
         floor = foot + 0.19 * v
         ink.shadow(foot, bend, end, 0.34 * v, 0.62)
         draw(foot, bend, end, w=1.84)
@@ -258,26 +295,34 @@ def head(ink):
             q = quadratic(foot, bend, end, t)
             draw(q, q - 0.032 * u, q - 0.017 * u + v * (0.18 * (1 - t)), w=0.95, a=0.74)
     # Dark socket under a broken shelf, eyelids, iris slit and a pinpoint glint.
-    a, b = eye(0.13, 0.239), eye(0.385, 0.247)
-    ink.shadow(eye(0.033, 0.15), eye(0.32, 0.23), eye(0.51, 0.29), 0.39 * v, 0.88)
-    draw(eye(-0.04, 0.093), a, eye(0.247, 0.138), eye(0.41, 0.241), w=2.29)
-    draw(eye(0.07, 0.12), eye(0.25, 0.105), eye(0.41, 0.208), w=1.37, light=True)
-    draw(a, eye(0.222, 0.501), b, w=2.36)
-    draw(a, eye(0.249, 0.149), b, w=2.32)
-    ink.facet(
-        eye(0.154, 0.252),
-        eye(0.235, 0.22),
-        eye(0.339, 0.243),
-        eye(0.292, 0.307),
-        eye(0.247, 0.346),
-        eye(0.207, 0.314),
-        light=True,
-        a=0.93,
-    )
-    draw(eye(0.25, 0.226), eye(0.3, 0.275), eye(0.267, 0.331), w=2.69, a=0.94)
-    ink.facet(eye(0.223, 0.212), eye(0.277, 0.221), eye(0.256, 0.35), eye(0.232, 0.309), a=0.97)
-    draw(eye(0.21, 0.247), eye(0.236, 0.259), light=True, w=1.31, a=1)
-    draw(eye(0.16, 0.38), eye(0.205, 0.466), eye(0.304, 0.418), w=1.12, light=True, a=0.74)
+    if sleepy:
+        draw(eye(0.084, 0.243), eye(0.229, 0.436), eye(0.377, 0.21), w=2.91)
+        draw(eye(0.161, 0.302), eye(0.236, 0.374), eye(0.352, 0.26), w=1.36, a=0.92, light=True)
+        draw(eye(0.051, 0.133), eye(0.169, 0.071), eye(0.314, 0.162), w=1.25)
+        ink.shadow(eye(0.083, 0.247), eye(0.238, 0.397), eye(0.393, 0.201), -0.078 * v, 0.52)
+        for t in (0.15, 0.19, 0.228):
+            draw(eye(t, 0.303), eye(t - 0.039, 0.38), w=1.05)
+    else:
+        a, b = eye(0.13, 0.239), eye(0.385, 0.247)
+        ink.shadow(eye(0.033, 0.15), eye(0.32, 0.23), eye(0.51, 0.29), 0.39 * v, 0.88)
+        draw(eye(-0.04, 0.093), a, eye(0.247, 0.138), eye(0.41, 0.241), w=2.29)
+        draw(eye(0.07, 0.12), eye(0.25, 0.105), eye(0.41, 0.208), w=1.37, light=True)
+        draw(a, eye(0.222, 0.501), b, w=2.36)
+        draw(a, eye(0.249, 0.149), b, w=2.32)
+        ink.facet(
+            eye(0.154, 0.252),
+            eye(0.235, 0.22),
+            eye(0.339, 0.243),
+            eye(0.292, 0.307),
+            eye(0.247, 0.346),
+            eye(0.207, 0.314),
+            light=True,
+            a=0.93,
+        )
+        draw(eye(0.25, 0.226), eye(0.3, 0.275), eye(0.267, 0.331), w=2.69, a=0.94)
+        ink.facet(eye(0.223, 0.212), eye(0.277, 0.221), eye(0.256, 0.35), eye(0.232, 0.309), a=0.97)
+        draw(eye(0.21, 0.247), eye(0.236, 0.259), light=True, w=1.31, a=1)
+        draw(eye(0.16, 0.38), eye(0.205, 0.466), eye(0.304, 0.418), w=1.12, light=True, a=0.74)
     for i in range(4):
         x = 0.39 + i * 0.069
         draw(h(x, 0.15), h(x - 0.027, 0.21), h(x + 0.021, 0.246), w=1.25)
@@ -297,7 +342,7 @@ def head(ink):
     draw(h(0.235, 0.716), h(0.446, 0.871), jaw - 0.068 * u + 0.081 * v, jaw, w=1.02, light=True, a=0.71)
     draw(jaw - 0.192 * u + 0.12 * v, jaw - 0.093 * u + 0.091 * v, jaw, w=1.12)
     ink.shadow(h(0.145, 0.63), mid + 0.115 * v, jaw, -0.12 * v, 0.65)
-    for i in range(3):
+    for i in range(0 if sleepy else 3):
         t = 0.55 + i * 0.153
         q = quadratic(start, mid, jaw, t)
         ink.facet(q, q + 0.031 * u, q + 0.013 * u + (0.046 + 0.032 * (i % 2)) * v, a=0.69, light=True)
@@ -431,7 +476,7 @@ def tail(ink):
         draw(end, mid + 0.08 * v, root, w=1.04, light=True, a=0.62)
 
 
-def fold(ink, k, hind, far):
+def fold(ink, k, hind, far, pose="folded"):
     p = ink.body
     draw = ink.line
     scale = min(p.length * 0.108, 1.13 * (p.lower[k] - p.upper[k]))
@@ -444,6 +489,16 @@ def fold(ink, k, hind, far):
     if far:
         foot = p(k + (0.152 if hind else 0.33) * stride, 0.92)
         elbow = p(k + (0.31 if hind else -0.026) * stride, 0.844)
+    if pose == "rest":
+        elbow = p(k - 0.31 * stride, 0.883)
+        foot = p(k + (-0.08 if hind else 0.55) * stride, 0.955)
+    if pose == "climb":
+        # Reach to opposite sides of a vertical edge and hook the claws over it.
+        q = p(k, 0.34 if far else 0.57)
+        elbow = p(k - (0.36 if hind else 0.18) * stride, 0.18 if far else 0.84)
+        foot = p(k + (0.07 if hind else 0.32) * stride, 0.026 if far else 0.961)
+        if far:
+            d = -d
     power = 0.52 if far else 0.95
     # Folding wrist reaches the measured lower edge, claws curl beneath it.
     outside = elbow - 0.093 * u + 0.019 * d
@@ -499,8 +554,57 @@ def fold(ink, k, hind, far):
         draw(end, end - 0.025 * u - 0.061 * d, q - 0.04 * u + 0.069 * d, w=1.57, a=0.9 * power)
 
 
-def sketch(scene, p):
-    ink = Graphite(scene, p)
+def membrane(ink):
+    """Fold fingers against the real dorsal edge and webbing against an inner seam."""
+    p = ink.body
+    draw = ink.line
+    shoulder = p.shoulder
+    length = shoulder - p.hip + 0.47 * (p.hip - p.tail)
+    start = p(shoulder, 0.41)
+    indices = shoulder - length * np.linspace(0.12, 0.48, 30)
+    rise = np.interp(indices, np.arange(201), p.upper)
+    wrist_x = indices[np.argmin(rise + 0.06 * p.length * (np.linspace(-1, 1, 30) ** 2))]
+    wrist = p(wrist_x, 0.046)
+    elbow = p(shoulder - 0.19 * length, 0.36)
+    draw(start, elbow, p(wrist_x + 1, 0.16), wrist, w=2.58)
+    draw(p(shoulder - 3, 0.46), p(shoulder + 2, 0.16), p(shoulder + 9, 0.31), w=1.5)
+    draw(p(shoulder - 2, 0.66), p(shoulder + 4, 0.4), p(shoulder + 11, 0.47), w=1.28, a=0.73)
+    draw(start, elbow, p(wrist_x + 2, 0.095), wrist, w=1.27, light=True)
+    claw = p(wrist_x + 3, -0.086)
+    draw(wrist, p(wrist_x, -0.075), claw, w=1.95)
+    draw(claw, p(wrist_x + 1, -0.027), wrist, w=1.05)
+    # Choose the tips from strong gradients inside the subject.
+    last = p(shoulder - 2, 0.49)
+    for i, t in enumerate((0.27, 0.45, 0.63, 0.818, 1.0)):
+        x = shoulder - length * t
+        preferred = 0.78 - 0.43 * t * t
+        fractions = np.linspace(preferred - 0.115, preferred + 0.12, 15)
+        samples = np.array([[p(x + k, f) for k in (-1, 0, 1)] for f in fractions], np.float32)
+        values = cv2.remap(ink.draw.gray, samples, None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE)
+        edge = abs(np.gradient(values.mean(axis=1))) - 50 * abs(fractions - preferred)
+        tip = p(x, fractions[edge.argmax()])
+        bend = 0.5 * (wrist + tip) - p.down * (0.014 + 0.018 * t) * p.length
+        arc = 0.5 * (last + tip) - 0.29 * (last - wrist)
+        if i == 4:
+            bend = p(0.5 * (x + wrist_x), 0.036)
+        ink.shadow(wrist, bend, tip, (last - tip) * 0.15, 0.42)
+        draw(wrist, bend, tip, w=2.17 if i == 4 else 1.53)
+        draw(wrist, bend + (last - tip) * 0.07, tip, w=0.95, a=0.74, light=True)
+        draw(last, arc, tip, w=1.86)
+        for t2 in np.linspace(0.08, 0.75, 9):
+            seed = quadratic(last, arc, tip, t2)
+            draw(seed, seed + (wrist - seed) * (0.072 + 0.135 * t2), w=0.86, a=0.68)
+        last = tip
+    # Short rows of overlapping plates follow the shoulder.
+    for j in range(3):
+        for i in range(6 - j):
+            k = shoulder + 3.1 * i + 1.53 * j
+            z = 0.18 + 0.111 * j
+            draw(p(k, z), p(k + 0.82, z + 0.167), p(k + 3.04, z + 0.076), p(k + 3.24, z), w=1.12, a=0.68)
+
+
+def sketch(scene, p, pose="folded", adaptive=False):
+    ink = Graphite(scene, p, seed=p.hip + p.brow + p.shoulder if adaptive else None)
     ink.ridge()
     tail(ink)
     draw = ink.line
@@ -509,11 +613,17 @@ def sketch(scene, p):
     for t in np.linspace(0.19, 0.7, 9):
         x = a + (b - a) * t
         draw(p(x, 0.72), p(x + 1.35, 0.8), p(x + 0.81, 0.856), w=1.12)
-    head(ink)
+    if adaptive:
+        draw(p(b - 3, 0.76), p(b + 2, 0.945), p(b + 7, 0.895), w=1.74, a=0.79)
+    head(ink, pose)
     for x, hind in [(a, True), (b, False)]:
-        fold(ink, x + 7, hind, True)
-        fold(ink, x - 1, hind, False)
-    plumage(ink)
+        if pose != "rest" or not hind:
+            fold(ink, x + 7, hind, True, pose)
+        fold(ink, x - 1, hind, False, pose)
+    if pose in ("climb", "mantle"):
+        membrane(ink)
+    else:
+        plumage(ink)
     drawing = ink.draw
     drawing.root.set("data-subject", p.kind)
     drawing.root.set("data-score", str(round(p.score, 3)))

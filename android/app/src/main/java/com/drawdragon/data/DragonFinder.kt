@@ -20,6 +20,7 @@ object DragonFinder {
         context: Context,
         source: Uri,
         variant: Int,
+        classic: Boolean = false,
         onDrawing: ((String) -> Unit)? = null,
     ): File? = withContext(Dispatchers.Default) {
         lock.withLock {
@@ -32,7 +33,7 @@ object DragonFinder {
                 val pixels = IntArray(bitmap.width * bitmap.height)
                 bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
                 val paths = module.callAttr(
-                    "find_dragon", pixels, bitmap.width, bitmap.height, variant
+                    "find_dragon", pixels, bitmap.width, bitmap.height, variant, classic
                 ).toString()
                 ensureActive()
                 if (paths.isEmpty()) return@withLock null

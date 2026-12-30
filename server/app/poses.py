@@ -231,7 +231,7 @@ def _fit(subject, family, action, flip, phase):
     return Skeleton(subject, family, action, spine, legs, wing, 0.0, axis, down, depth, flip)
 
 
-def _sources(scene):
+def _sources(scene, distinguish_enclosures=False):
     gray = scene.gray
     choices = [(s, None) for s in objects(scene)]
     choices.extend(tilted_rims(scene))
@@ -269,7 +269,7 @@ def _sources(scene):
             a = np.linspace(np.pi, 0, 101)
             top = center + radius * np.column_stack((np.cos(a), -np.sin(a)))
             bottom = center + radius * np.column_stack((np.cos(a), np.sin(a)))
-            subject = Subject(top, bottom, 0.68, "ring")
+            subject = Subject(top, bottom, 0.68, "enclosure" if distinguish_enclosures else "ring")
             choices.append(
                 (
                     subject,

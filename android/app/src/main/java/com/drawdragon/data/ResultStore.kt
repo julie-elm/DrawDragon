@@ -5,6 +5,9 @@ import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Paint
 import android.net.Uri
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
@@ -13,6 +16,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
+import kotlin.math.roundToInt
 
 object ResultStore {
     fun newImageFile(context: Context, extension: String = "jpg"): File {
@@ -36,6 +40,25 @@ object ResultStore {
     }
 
     private fun mimeType(file: File) = if (file.extension == "png") "image/png" else "image/jpeg"
+
+    suspend fun withStrength(context: Context, original: Uri, rendered: File, strength: Float): File =
+        withContext(Dispatchers.IO) {
+            if (strength >= 1f) return@withContext rendered
+            val base = ImageProcessor.decode(context, original)
+            try {
+                val ink = BitmapFactory.decodeFile(rendered.absolutePath) ?: throw IOException("Missing sketch")
+                try {
+                    require(ink.width == base.width && ink.height == base.height)
+                    val paint = Paint().apply { alpha = (255 * strength.coerceIn(0f, 1f)).roundToInt() }
+                    Canvas(base).drawBitmap(ink, 0f, 0f, paint)
+                    saveGenerated(context, base)
+                } finally {
+                    ink.recycle()
+                }
+            } finally {
+                base.recycle()
+            }
+        }
 
     suspend fun saveToGallery(context: Context, source: File): Uri = withContext(Dispatchers.IO) {
         val values = ContentValues().apply {

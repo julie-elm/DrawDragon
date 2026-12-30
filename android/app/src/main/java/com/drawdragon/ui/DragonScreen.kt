@@ -11,7 +11,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,8 +24,8 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRow
+import androidx.compose.material3.Slider
+import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -36,6 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.font.FontFamily
+import kotlin.math.roundToInt
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -55,7 +58,10 @@ fun DragonScreen() {
     var originalUri by remember { mutableStateOf<Uri?>(null) }
     var resultFile by remember { mutableStateOf<File?>(null) }
     var variant by remember { mutableStateOf(0) }
-    var showOriginal by remember { mutableStateOf(false) }
+    var held by remember { mutableStateOf(false) }
+    var strength by remember { mutableStateOf(1f) }
+    var missed by remember { mutableStateOf(false) }
+    var classic by remember { mutableStateOf(false) }
     var showCamera by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
@@ -64,7 +70,10 @@ fun DragonScreen() {
         originalUri = uri
         resultFile = null
         variant = 0
-        showOriginal = false
+        held = false
+        strength = 1f
+        missed = false
+        classic = false
         message = null
     }
 
@@ -90,167 +99,203 @@ fun DragonScreen() {
         return
     }
 
+    fun search(useClassic: Boolean) {
+        val source = originalUri ?: return
+        scope.launch {
+            busy = true
+            message = null
+            val attempt = if (classic == useClassic) variant else 0
+            try {
+                val generated = DragonFinder.find(context, source, attempt, classic = useClassic)
+                if (generated == null) {
+                    missed = true
+                    message = if (useClassic) "Попробуй другой ракурс или подойди ближе."
+                        else "Связного контура не нашлось. Можно попробовать свободный рисунок."
+                } else {
+                    missed = false
+                    resultFile = generated
+                    variant = attempt + 1
+                    classic = useClassic
+                    held = false
+                    if (strength == 0f) strength = 1f
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                message = "Не удалось обработать снимок. Попробуй выбрать другое фото."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun export(share: Boolean) {
+        val source = originalUri ?: return
+        val rendered = resultFile ?: return
+        scope.launch {
+            busy = true
+            message = null
+            try {
+                val file = ResultStore.withStrength(context, source, rendered, strength)
+                if (share) {
+                    context.startActivity(
+                        Intent.createChooser(ResultStore.shareIntent(context, file), "Отправить дракона"),
+                    )
+                } else {
+                    try {
+                        ResultStore.saveToGallery(context, file)
+                        message = "Сохранено в Pictures/DrawDragon"
+                    } finally {
+                        if (file != rendered) file.delete()
+                    }
+                }
+            } catch (error: CancellationException) {
+                throw error
+            } catch (error: Exception) {
+                message = "Не удалось подготовить изображение."
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     Column(
-        modifier = Modifier
-            .fillMaxSize()
+        modifier = Modifier.fillMaxSize()
             .background(MaterialTheme.colorScheme.background)
             .safeDrawingPadding()
-            .padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text("DrawDragon", fontFamily = FontFamily.Serif, fontSize = 29.sp, fontWeight = FontWeight.Bold)
+            if (resultFile != null) {
+                TextButton(enabled = !busy, onClick = { search(!classic) }) {
+                    Text(if (classic) "По контуру" else "Свободный рисунок")
+                }
+            }
+        }
         Text(
-            text = "DrawDragon",
-            fontSize = 32.sp,
-            fontWeight = FontWeight.Bold,
-        )
-        Text(
-            text = "Где-то здесь спрятался дракон",
+            text = when {
+                resultFile != null && held -> "Оригинал"
+                resultFile != null && classic -> "Свободный рисунок · удерживай для сравнения"
+                resultFile != null -> "По контуру · удерживай фото для сравнения"
+                else -> "Где-то здесь спрятался дракон"
+            },
+            fontSize = 14.sp,
             color = MaterialTheme.colorScheme.secondary,
         )
-
         Card(
             modifier = Modifier.fillMaxWidth().weight(1f),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
-            Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                val displayedImage = if (showOriginal || resultFile == null) originalUri else resultFile
-                if (displayedImage == null) {
+            Box(
+                modifier = Modifier.fillMaxSize().pointerInput(resultFile) {
+                    if (resultFile != null) {
+                        detectTapGestures(onPress = {
+                            held = true
+                            try { tryAwaitRelease() } finally { held = false }
+                        })
+                    }
+                },
+                contentAlignment = Alignment.Center,
+            ) {
+                if (originalUri == null) {
                     Text(
                         text = "Сфотографируй предмет\nили выбери снимок из галереи",
                         textAlign = TextAlign.Center,
-                        modifier = Modifier.padding(32.dp),
+                        modifier = Modifier.padding(24.dp),
                     )
                 } else {
                     AsyncImage(
-                        model = displayedImage,
-                        contentDescription = if (showOriginal) "Исходная фотография" else "Дракон",
+                        model = originalUri,
+                        contentDescription = "Исходная фотография",
                         contentScale = ContentScale.Fit,
                         modifier = Modifier.fillMaxSize(),
                     )
+                    resultFile?.let {
+                        AsyncImage(
+                            model = it,
+                            contentDescription = "Дракон",
+                            alpha = if (held) 0f else strength,
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier.fillMaxSize(),
+                        )
+                    }
                 }
                 if (busy) {
-                    LinearProgressIndicator(
-                        modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth(),
-                    )
+                    LinearProgressIndicator(modifier = Modifier.align(Alignment.BottomCenter).fillMaxWidth())
                 }
             }
         }
-
         if (resultFile != null) {
-            TabRow(selectedTabIndex = if (showOriginal) 1 else 0) {
-                Tab(
-                    selected = !showOriginal,
-                    onClick = { showOriginal = false },
-                    text = { Text("Дракон") },
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text("Штрихи")
+                Slider(
+                    value = strength,
+                    enabled = !busy,
+                    onValueChange = {
+                        strength = it
+                        message = null
+                    },
+                    modifier = Modifier.weight(1f),
                 )
-                Tab(
-                    selected = showOriginal,
-                    onClick = { showOriginal = true },
-                    text = { Text("Оригинал") },
-                )
+                Text("${(100 * strength).roundToInt()}%")
             }
         }
-
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            OutlinedButton(
-                enabled = !busy,
-                onClick = { cameraPermission.launch(Manifest.permission.CAMERA) },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Камера")
-            }
-            OutlinedButton(
-                enabled = !busy,
-                onClick = {
-                    galleryLauncher.launch(
-                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
-                    )
-                },
-                modifier = Modifier.weight(1f),
-            ) {
-                Text("Галерея")
-            }
+        message?.let {
+            Text(
+                text = it,
+                fontSize = 14.sp,
+                color = MaterialTheme.colorScheme.secondary,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
-
         if (originalUri != null) {
             Button(
                 enabled = !busy,
-                modifier = Modifier.fillMaxWidth().height(54.dp),
-                onClick = {
-                    val source = originalUri ?: return@Button
-                    scope.launch {
-                        busy = true
-                        message = null
-                        try {
-                            val generated = DragonFinder.find(context, source, variant)
-                            if (generated == null) {
-                                message = "Силуэт не сложился. Попробуй снять предмет крупнее или с другого ракурса."
-                            } else {
-                                resultFile = generated
-                                variant += 1
-                                showOriginal = false
-                            }
-                        } catch (error: CancellationException) {
-                            throw error
-                        } catch (error: Exception) {
-                            message = "Не удалось обработать снимок. Попробуй выбрать другое фото."
-                        } finally {
-                            busy = false
-                        }
-                    }
-                },
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                onClick = { search(if (missed && resultFile == null) true else classic) },
             ) {
                 Text(
                     when {
-                        busy -> "Ищем хвост и крылья…"
+                        busy -> "Обрабатываем снимок…"
+                        missed && resultFile == null -> "Попробовать свободный рисунок"
                         resultFile != null -> "Найти другого дракона"
                         else -> "Найти дракончика"
                     },
                 )
             }
         }
-
-        resultFile?.let { file ->
+        if (resultFile != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        scope.launch {
-                            try {
-                                ResultStore.saveToGallery(context, file)
-                                message = "Сохранено в Pictures/DrawDragon"
-                            } catch (error: Exception) {
-                                message = "Не удалось сохранить изображение"
-                            }
-                        }
-                    },
-                ) {
-                    Text("Сохранить")
-                }
-                OutlinedButton(
-                    enabled = !busy,
-                    modifier = Modifier.weight(1f),
-                    onClick = {
-                        context.startActivity(
-                            Intent.createChooser(ResultStore.shareIntent(context, file), "Отправить дракона"),
-                        )
-                    },
-                ) {
-                    Text("Поделиться")
-                }
+                OutlinedButton(enabled = !busy && strength > 0f, modifier = Modifier.weight(1f),
+                    onClick = { export(false) }) { Text("Сохранить") }
+                OutlinedButton(enabled = !busy && strength > 0f, modifier = Modifier.weight(1f),
+                    onClick = { export(true) }) { Text("Поделиться") }
             }
         }
-
-        message?.let {
-            Text(
-                text = it,
-                color = MaterialTheme.colorScheme.error,
-                textAlign = TextAlign.Center,
-                modifier = Modifier.fillMaxWidth(),
-            )
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            OutlinedButton(
+                enabled = !busy,
+                onClick = { cameraPermission.launch(Manifest.permission.CAMERA) },
+                modifier = Modifier.weight(1f),
+            ) { Text("Камера") }
+            OutlinedButton(
+                enabled = !busy,
+                onClick = {
+                    galleryLauncher.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
+                },
+                modifier = Modifier.weight(1f),
+            ) { Text("Галерея") }
         }
-        Spacer(modifier = Modifier.height(2.dp))
     }
 }

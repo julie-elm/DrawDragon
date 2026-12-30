@@ -2,17 +2,19 @@
 
 import argparse
 import json
-from pathlib import Path
 import sys
 import time
 import xml.etree.ElementTree as ET
+from pathlib import Path
 
+import numpy as np
 from PIL import Image, ImageOps
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from experiments.pollinations_cloud import load_api_key
 from server.app.articulation import NoSilhouette, locate
 from server.app.automatic import QuotaError, compose, plan, sketch
+from server.app.surface import locate_rgb
 
 
 def main() -> None:
@@ -20,6 +22,7 @@ def main() -> None:
     parser.add_argument("photos", type=Path, nargs="+")
     parser.add_argument("--output-dir", type=Path, required=True)
     modes = parser.add_mutually_exclusive_group()
+    modes.add_argument("--contour", action="store_true", help="Use the offline Android 0.4 contour mode")
     modes.add_argument("--replay", type=Path, help="Read <photo stem>/plan.json from this folder offline")
     modes.add_argument("--cloud", action="store_true", help="Send the reduced image to Pollinations")
     parser.add_argument("--variant", type=int, default=0, help="Local pose variant")
@@ -40,7 +43,10 @@ def main() -> None:
                 raise SystemExit(f"{path.name}: {error}") from None
 
         try:
-            drawing = sketch(photo, data) if data is not None else locate(photo, args.variant).root
+            if args.contour:
+                drawing = locate_rgb(np.asarray(photo), args.variant).root
+            else:
+                drawing = sketch(photo, data) if data is not None else locate(photo, args.variant).root
         except NoSilhouette as error:
             raise SystemExit(f"{path.name}: {error}") from None
         result = compose(photo, drawing)

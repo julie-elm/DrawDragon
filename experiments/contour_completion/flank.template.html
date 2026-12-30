@@ -76,17 +76,40 @@ select{max-width:90vw}
 <div class="switch"><button class="arrow" id="prev" aria-label="Предыдущий кадр">←</button><span id="position"></span><button class="arrow" id="next" aria-label="Следующий кадр">→</button></div>
 </footer>
 <div id="strip"></div>
-<p id="summary"></p>
+<p id="summary"></p><a id="credit" class="small" target="_blank" rel="noopener" hidden></a>
 <p id="caption">На протяжённых поверхностях алгоритм ищет общий край спины и сложенного крыла. Все снимки обрабатывались автоматически. Новые штрихи рассчитаны на компьютере, результаты версии 0.3 сохранены в эмуляторе Android.</p>
 </main>
 <script>
 const items=/*DATA*/;
 const get=id=>document.getElementById(id);
+const device=items.length>0 && "ms" in items[0];
+const previous=items.some(row=>row.prior);
 const found=items.filter(row=>row.drawing);
+const styles={folded:'Сложенные перья',mantle:'Перепончатые крылья',rest:'Отдых',climb:'Подъём',sleep:'Кольцо',awake:'Пробуждение'};
+if (device) {
+ get('before').hidden=!previous;
+ get('before').textContent='Прототип';
+ get('new').textContent='Android 0.4';
+ get('caption').textContent='Один автоматический поиск по контурам на каждом снимке. Показаны PNG из приложения на Android 10 без сети. Свободный рисунок в подсчёт не входит.'+(previous?' Для сравнения доступны линии из первого прототипа.':'');
+ // Start with the controls in reverse numerical order, beginning with the landscape.
+ const controls=found.filter(row=>row.series==='test_photos').reverse();
+ found.splice(0,controls.length,...controls);
+}
 const series=[...new Set(items.map(x=>x.series))];
-const title={'test_photos':'Контроль','sweep-input':'COCO128','picsum-input':'Picsum'};
-const name=row=>(title[row.series]||row.series)+'  ·  '+(row.series==='test_photos'?row.name.split('.')[0]:'№ '+row.index);
+const title={'test_photos':'Контроль','sweep-input':'COCO128','picsum-input':'Picsum','fresh':'Новые кадры'};
+const name=row=>(title[row.series]||row.series)+'  ·  '+(row.series==='test_photos'?['Плата','Кофе','Горы'][row.index-1]:'№ '+row.index);
 const groups=[['Все рисунки',found],['Без силуэта',items.filter(r=>!r.drawing)],...series.map(k=>[title[k]||k,items.filter(r=>r.series===k)])].filter(([,a])=>a.length);
+if(device){
+ if(previous){
+   for(const [text,rows] of [['Впервые найдено',found.filter(r=>!r.prior)],['Оба варианта',found.filter(r=>r.prior)],['Пропуск в 0.4',items.filter(r=>r.prior&&!r.drawing)]]){
+    if(rows.length) groups.push([text,rows]);
+   }
+ }
+ for(const [key,text] of Object.entries(styles)){
+  const rows=found.filter(r=>r.pose===key);
+  if(rows.length)groups.push([text,rows]);
+ }
+}
 let visible=[],index=0,mode='new';
 const frame=get('frame'),strength=get('strength'),strip=get('strip');
 function adjust(){
@@ -109,11 +132,15 @@ function show(i){
  index=(i+visible.length)%visible.length;
  const row=visible[index];
  get('base').src=row.original;
- get('label').textContent=name(row)+(row.drawing?'':'  ·  Пропуск');
+ get('label').textContent=name(row)+(row.drawing?(styles[row.pose]?'  ·  '+styles[row.pose]:''):'  ·  Пропуск');
+ const link=get('credit');
+ link.hidden=!row.url||!row.url.startsWith('https://unsplash.com/');
+ if(!link.hidden){link.textContent='Фото · '+row.author+' на Unsplash';link.href=row.url;}
  get('position').textContent=(index+1)+' / '+visible.length;
  get('new').disabled=!row.drawing;
  get('before').disabled=!row.prior;
  get('explain').textContent=!row.drawing?'Не нашлось цельной поверхности для этой позы.':row.prior?'Удерживай фото, чтобы убрать штрихи. Отпусти, чтобы вернуть.':'На этом кадре в версии 0.3 рисунка не было.';
+ if(device) get('explain').textContent=!row.drawing?(row.prior?'В 0.4 пропуск. Можно открыть предыдущий рисунок.':'Подходящего контура не нашлось.'):row.ms+' мс · Удерживай фото, чтобы убрать штрихи.';
  setMode(!row.drawing?'original':mode==='before'&&row.prior?'before':'new');
  for(const [j,btn] of [...strip.children].entries())btn.setAttribute('aria-pressed',String(index===j));
  const target=strip.children[index];
