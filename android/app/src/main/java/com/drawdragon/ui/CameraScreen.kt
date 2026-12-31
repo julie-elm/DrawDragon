@@ -33,6 +33,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Observer
 import com.drawdragon.data.ResultStore
 
 @Composable
@@ -49,24 +50,26 @@ fun CameraScreen(
             .build()
     }
     var capturing by remember { mutableStateOf(false) }
+    var ready by remember { mutableStateOf(false) }
     var cameraError by remember { mutableStateOf<String?>(null) }
 
     DisposableEffect(lifecycleOwner) {
         val executor = ContextCompat.getMainExecutor(context)
         val providerFuture = ProcessCameraProvider.getInstance(context)
+        val preview = Preview.Builder().build().also {
+            it.surfaceProvider = previewView.surfaceProvider
+        }
+        val stream = Observer<PreviewView.StreamState> { state ->
+            ready = state == PreviewView.StreamState.STREAMING
+        }
+        previewView.previewStreamState.observe(lifecycleOwner, stream)
         var provider: ProcessCameraProvider? = null
         var disposed = false
         providerFuture.addListener({
             try {
                 val cameraProvider = providerFuture.get()
-                if (disposed) {
-                    cameraProvider.unbindAll()
-                } else {
+                if (!disposed) {
                     provider = cameraProvider
-                    val preview = Preview.Builder().build().also {
-                        it.surfaceProvider = previewView.surfaceProvider
-                    }
-                    cameraProvider.unbindAll()
                     cameraProvider.bindToLifecycle(
                         lifecycleOwner,
                         CameraSelector.DEFAULT_BACK_CAMERA,
@@ -80,7 +83,8 @@ fun CameraScreen(
         }, executor)
         onDispose {
             disposed = true
-            provider?.unbindAll()
+            previewView.previewStreamState.removeObserver(stream)
+            provider?.unbind(preview, imageCapture)
         }
     }
 
@@ -111,7 +115,7 @@ fun CameraScreen(
             horizontalArrangement = Arrangement.Center,
         ) {
             Button(
-                enabled = !capturing,
+                enabled = ready && !capturing,
                 onClick = {
                     capturing = true
                     cameraError = null
@@ -134,7 +138,13 @@ fun CameraScreen(
                     )
                 },
             ) {
-                Text(if (capturing) "Сохраняем…" else "Сфотографировать")
+                Text(
+                    when {
+                        capturing -> "Сохраняем…"
+                        !ready -> "Запускаем камеру…"
+                        else -> "Сфотографировать"
+                    },
+                )
             }
         }
     }

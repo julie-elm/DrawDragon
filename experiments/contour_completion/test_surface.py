@@ -8,12 +8,13 @@ import cv2
 import numpy as np
 from PIL import Image
 
+from server.app.anatomy import connect
 from server.app.articulation import NoSilhouette
 from server.app.automatic import compose
 from server.app.contours import raster
 from server.app.graphite import Pigment, plate
 from server.app.subjects import analyze
-from server.app.surface import discover, open_contours
+from server.app.surface import discover, open_contours, options
 
 
 def scene_from_file(name):
@@ -67,7 +68,7 @@ class SurfaceChecks(unittest.TestCase):
         self.assertLess(changed.mean(), 0.22)
 
     def test_studies_have_independent_transparent_margins(self):
-        for sheet, count in (("heads", 6), ("limbs", 8)):
+        for sheet, count in (("heads", 6), ("limbs", 8), ("spine", 4)):
             for idx in range(count):
                 density = plate(sheet, idx)
                 self.assertGreater(np.mean(density == 0), 0.35)
@@ -89,3 +90,31 @@ class SurfaceChecks(unittest.TestCase):
         scene.foreground[:, 210:251] = 1
         for s in open_contours(scene, cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)):
             self.assertFalse(s.top[0, 0] < 210 and s.top[-1, 0] > 250)
+
+    def test_motion_anchors(self):
+        for source in ("03_mountain.jpg", "02_coffee.jpg"):
+            scene, rgb = scene_from_file(source)
+            layer = discover(scene, rgb)
+            x, y, r, w, h = map(float, layer.root.get("data-reveal").split())
+            self.assertEqual((w, h), (rgb.shape[1], rgb.shape[0]))
+            self.assertTrue(0 <= x < w and 0 <= y < h)
+            v, u = np.nonzero(np.asarray(raster(layer.root))[:, :, 3] > 50)
+            self.assertLess(float(np.hypot(u - x, v - y).max()), r)
+
+    def test_joint_positions_and_taper(self):
+        scene, rgb = scene_from_file("03_mountain.jpg")
+        first = options(scene, rgb)[0]
+        p = first.form
+        for pose in ("climb", "rest", "folded"):
+            rig = connect(scene, p, pose)
+            self.assertEqual(len(rig.legs), 4)
+            self.assertTrue(np.all(rig.belly > rig.back))
+            for leg in rig.legs:
+                at = round((leg.root - p.origin) @ p.axis * 200 / p.length)
+                height = (leg.root - p.origin) @ p.down
+                self.assertTrue(rig.back[at] < height < rig.belly[at])
+                self.assertGreater(leg.unit, 0.0)
+                self.assertAlmostEqual((leg.foot - leg.root) @ p.down, (-1 if leg.up else 1) * leg.unit)
+                self.assertEqual(leg.up, pose == "climb" and leg.far)
+            for near, far in (rig.legs[:2], rig.legs[2:]):
+                self.assertGreater(np.linalg.norm(near.foot - far.foot), 0.01 * p.length)

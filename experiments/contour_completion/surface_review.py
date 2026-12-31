@@ -16,7 +16,7 @@ def image(path):
     return "data:image/" + kind + ";base64," + base64.b64encode(path.read_bytes()).decode()
 
 
-def assemble(inputs, baseline, credits, destination, previous=(), version="0.5"):
+def assemble(inputs, baseline, credits, destination, previous=(), version="0.6"):
     rows = []
     known = set()
     prev = {}
@@ -28,8 +28,16 @@ def assemble(inputs, baseline, credits, destination, previous=(), version="0.5")
             raise ValueError(
                 "Provide one previous Android directory per input pair and no desktop baseline"
             )
-        reports = Path(__file__).parents[1] / "outputs" / "validation_v4"
-        for path in ("comparison.json", "fresh.json"):
+        against_v5 = version == "0.6"
+        reports = (
+            Path(__file__).parents[1] / "outputs" / ("validation_v5" if against_v5 else "validation_v4")
+        )
+        manifests = (
+            ("compare.json", "archive.json", "new.json")
+            if against_v5
+            else ("comparison.json", "fresh.json")
+        )
+        for path in manifests:
             for record in json.loads((reports / path).read_text(encoding="utf-8")):
                 prev[record["sha256"]] = record
     sources = {}
@@ -53,7 +61,7 @@ def assemble(inputs, baseline, credits, destination, previous=(), version="0.5")
             if sha in sources:
                 entry = sources[sha]
                 row.update(author=entry["author"], url=entry["url"])
-            elif folder.name in ("fresh", "picsum-input", "unseen"):
+            elif folder.name in ("fresh", "picsum-input", "unseen", "trial"):
                 raise ValueError(f"Missing source for {path}")
             if row["status"] == "drawn":
                 output = device / (path.name + ".png")
@@ -70,7 +78,7 @@ def assemble(inputs, baseline, credits, destination, previous=(), version="0.5")
             if previous:
                 prior = prev[sha]
                 row["previous"] = prior["status"]
-                row["comparison"] = "0.4"
+                row["comparison"] = "0.5" if against_v5 else "0.4"
                 if prior["status"] == "drawn":
                     row["prior"] = image(previous[pair] / (prior["source"] + ".png"))
             row["original"] = image(path)
@@ -97,9 +105,9 @@ if __name__ == "__main__":
         type=Path,
         action="append",
         default=[],
-        help="Android 0.4 results for each --pair, in the same order",
+        help="Previous release results for each --pair, in the same order",
     )
-    parser.add_argument("--version", default="0.5")
+    parser.add_argument("--version", default="0.6")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--credits", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, required=True)

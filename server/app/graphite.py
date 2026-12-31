@@ -8,10 +8,11 @@ from xml.etree import ElementTree as ET
 import cv2
 import numpy as np
 
-from .flank import Graphite, tail
+from .anatomy import connect, softened
+from .flank import Graphite
 from .pencil import accepted
 
-# Rectangles in the two original study sheets only. No photo landmarks are stored.
+# Rectangles in the original study sheets only. No photo landmarks are stored.
 HEADS = (
     (12, 67, 603, 379),
     (690, 65, 1153, 381),
@@ -30,6 +31,8 @@ PARTS = (
     (85, 919, 465, 1241),
     (700, 918, 1070, 1243),
 )
+SPINE = ((4, 5, 1532, 301), (5, 319, 1532, 611), (5, 645, 1532, 840), (6, 856, 1532, 1004))
+SHEETS = {"heads": HEADS, "limbs": PARTS, "spine": SPINE}
 # UV coordinates on the original plates. Pin the iris and muzzle independently.
 # Last two fields are the eyelid width and relative height. A closed eyelid has zero height.
 EYES = (
@@ -43,15 +46,15 @@ EYES = (
 NOSE = (0.677, 0.651, 0.663, 0.71, 0.677, 0.708)
 
 
-@lru_cache(maxsize=2)
+@lru_cache(maxsize=3)
 def _page(file):
     raw = get_data(__package__, "studies/" + file + ".png")
     return cv2.imdecode(np.frombuffer(raw, np.uint8), cv2.IMREAD_GRAYSCALE)
 
 
-@lru_cache(maxsize=16)
+@lru_cache(maxsize=18)
 def plate(file, index):
-    x, y, a, b = (HEADS if file == "heads" else PARTS)[index]
+    x, y, a, b = SHEETS[file][index]
     value = _page(file)[y:b, x:a].astype(np.float32)
     # Paper contributes no colour. Keep both fine striations and broad shadows.
     weight = np.clip((246 - value) / 229.0, 0, 1)
@@ -62,6 +65,8 @@ def texture(file, index, width, height):
     tile = plate(file, index)
     h, w = tile.shape
     scale = min(1.0, max(1.7 * width / w, 1.7 * height / h))
+    if file == "spine":
+        scale = min(scale, max(0.07, 1.88 * width / w))
     if scale < 0.96:
         grain = cv2.resize(tile, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA)
         dark = cv2.resize(
@@ -80,17 +85,14 @@ class Pigment:
         self.rejected = False
         self.iris = None
 
-    def lay(self, tile, x0, y0, u, v, gain):
+    def lay(self, tile, x0, y0, u, v, gain, cover=0):
         h, w = self.mask.shape
         # Work only in a local bounding box. Detect clipping before trimming the raster.
         rows, cols = u.shape
-        stroke = cv2.remap(
-            tile,
-            (u * (tile.shape[1] - 1)).astype(np.float32),
-            (v * (tile.shape[0] - 1)).astype(np.float32),
-            cv2.INTER_LINEAR,
-        )
-        clipped = stroke[max(0, -y0) : min(rows, h - y0), max(0, -x0) : min(cols, w - x0)]
+        maps = ((u * (tile.shape[1] - 1)).astype(np.float32), (v * (tile.shape[0] - 1)).astype(np.float32))
+        stroke = cv2.remap(tile, *maps, cv2.INTER_LINEAR)
+        visible = np.s_[max(0, -y0) : min(rows, h - y0), max(0, -x0) : min(cols, w - x0)]
+        clipped = stroke[visible]
         if clipped.size == 0 or clipped.sum() < 0.987 * stroke.sum():
             self.rejected = True
             return
@@ -101,6 +103,13 @@ class Pigment:
             return
         # Preserve tonal detail across scales. Never tint the paper between pencil marks.
         tone = np.clip((clipped.astype(np.float32) - 4) * gain, 0, 254).astype(np.uint8)
+        if cover:
+            # Only attenuate graphite underneath the leading feathers.
+            above = np.maximum.accumulate(tile, axis=0)
+            below = np.maximum.accumulate(tile[::-1], axis=0)[::-1]
+            interior = np.clip(np.minimum(above, below).astype(np.float32) / 48, 0, 1)
+            veil = cv2.remap(interior, *maps, cv2.INTER_LINEAR)[visible]
+            region[:] = np.uint8(region * (1.0 - cover * cv2.GaussianBlur(veil, (0, 0), 0.9)))
         np.maximum(region, tone, out=region)
 
     def strip(self, file, index, origin, along, down, width, top, bottom, gain=1.6):
@@ -115,7 +124,15 @@ class Pigment:
         z = (x - origin[0]) * down[0] + (y - origin[1]) * down[1]
         height = np.maximum(3.0, bottom - top)
         v = (z - np.interp(u, samples, top)) / np.interp(u, samples, height)
-        self.lay(texture(file, index, width, np.median(height)), left, above, u, v, gain)
+        self.lay(
+            texture(file, index, width, np.median(height)),
+            left,
+            above,
+            u,
+            v,
+            gain,
+            0.58 if file == "heads" else 0.80 if file == "limbs" and index < 4 else 0,
+        )
 
     def stamp(self, file, index, left, along, down, width, height, gain):
         self.strip(file, index, left, along, down, width, np.zeros(2), np.full(2, height), gain)
@@ -169,6 +186,17 @@ class Pigment:
             lens([(-0.17, -0.17), (-0.05, -0.21), (0.015, -0.09), (-0.09, 0.018)], 255)
         if np.any((result[:, :, 3] > 0) & (self.scene.faces[section] > 0)):
             return None
+        # A soft reveal begins at the actual iris or at the crown of the sleeping head.
+        p = ink.body
+        if self.iris is not None:
+            focus = self.iris[0]
+        elif hasattr(p, "brow"):
+            focus = p(0.41 * p.brow + 0.59 * p.snout, 0.33)
+        else:
+            focus = p.local(-0.18, 0.02)
+        corners = np.array([[a, b] for a in (x, x + result.shape[1]) for b in (y, y + result.shape[0])])
+        extent = np.max(np.linalg.norm(corners - focus, axis=1)) + max(w, h) * 0.044
+        ink.draw.root.set("data-reveal", " ".join(str(round(float(v), 2)) for v in [*focus, extent, w, h]))
         ok, png = cv2.imencode(".png", result, [cv2.IMWRITE_PNG_COMPRESSION, 3])
         if not ok:
             raise RuntimeError("Could not encode graphite marks")
@@ -224,12 +252,15 @@ def portrait(layer, p, pose, index):
     blend = 0.15 * np.sin(np.clip((t - 0.38) * 2, 0, 1) * np.pi) ** 2
     upper = upper * (1 - blend) + ridge * blend
     upper = cv2.GaussianBlur(upper[:, None], (1, 0), 2.75).ravel()
-    layer.strip("heads", index, base, p.axis, p.down, width, upper, upper + h, 1.86)
+
+    def draw_head():
+        layer.strip("heads", index, base, p.axis, p.down, width, upper, upper + h, 1.81)
+
     if eh:
         centre = base + p.axis * width * s + p.down * (np.interp(s, t, upper) + h * v)
         layer.iris = (centre, p.axis, p.down, max(5.0, width * ew * 1.16), max(3.2, h * eh * 1.34))
     j = round(0.55 * (len(t) - 1))
-    return base + p.axis * (width * t[j]) + p.down * (upper[j] + 0.86 * h)
+    return base + p.axis * (width * t[j]) + p.down * (upper[j] + 0.86 * h), draw_head
 
 
 def folded(layer, p, pose, index):
@@ -260,117 +291,174 @@ def folded(layer, p, pose, index):
     layer.strip("limbs", index, base, p.axis, p.down, width, upper, lower, 1.72)
 
 
-def foot(layer, p, joint, hind, far, pose, scaled):
-    reach = p.lower[joint] - p.upper[joint]
-    climbing = pose == "climb" and far
-    normal = -p.down if climbing else p.down
-    direction = p.axis
-    size = np.clip(reach * 0.91, p.length * 0.075, p.length * 0.145)
-    if far:
-        size *= 0.74
-    if pose == "rest":
-        size *= 0.78
-    height = size * 0.94
-    width = size * (1.04 if hind else 0.97)
-    pivot = joint + (10 if far else -2)
-    if hind:
-        pivot -= 4
-    toe = pivot + (3 if hind else 6)
-    contact = p(toe, 0.018 if climbing else (0.884 if far else 1.035))
-    # The claws land on a measured edge while the proximal end joins the flank.
-    index = (6 if hind else 4) + int(scaled)
-    anchor = contact - direction * width * 0.77 - normal * height * 0.94
-    layer.stamp("limbs", index, anchor, direction, normal, width, height, 1.45 if far else 2.22)
+def limb(layer, p, leg, scaled):
+    """Bend the etude at the elbow and register both the root and the claw pad."""
+    axis = p.axis
+    down = -p.down if leg.up else p.down
+    root, contact = leg.root, leg.foot
+    height = leg.unit / 0.807
+    width = height * (1.06 if leg.rear else 1.15)
+    index = (6 if leg.rear else 4) + int(scaled)
+    # Anchor landmarks on the source plate. Change the reach gradually along the bones.
+    root_u = (0.263, 0.243, 0.267, 0.246)[index - 4]
+    pad_u = (0.79, 0.746, 0.748, 0.746)[index - 4]
+    root_v, pad_v = 0.115, 0.922
+    advance = (contact - root) @ axis
+    stretch = advance - width * (pad_u - root_u)
+    low = -root_u * width + min(0, stretch) - 2
+    high = (1 - root_u) * width + max(0, stretch) + 2
+    origin = root - 0.25 * down * height
+    # Inverse shear keeps the extremities undistorted, even for an oblique limb.
+    corners = np.stack([origin + axis * a + down * b for a in (low, high) for b in (0, 1.32 * height)])
+    x0, y0 = np.floor(corners.min(axis=0)).astype(int)
+    x1, y1 = np.ceil(corners.max(axis=0)).astype(int)
+    y, x = np.ogrid[y0:y1, x0:x1]
+    across = (x - root[0]) * axis[0] + (y - root[1]) * axis[1]
+    below = (x - root[0]) * down[0] + (y - root[1]) * down[1]
+    v = below / height + root_v
+    t = np.clip((v - 0.64) / 0.22, 0, 1)
+    v -= t * leg.slope * np.clip(across - advance, -0.25 * width, 0.25 * width) / height
+    t = np.clip((v - root_v) / (pad_v - root_v), 0, 1)
+    u = root_u + (across - stretch * t * t * (3 - 2 * t)) / width
+    pressure = 1.43 if leg.far else 2.22
+    if leg.far and not leg.up:
+        u = np.where(v < 0.28, -2, u)
+    layer.lay(texture("limbs", index, width, height), x0, y0, u, v, pressure, 0.8 if not leg.far else 0)
 
 
-def on_flank(scene, p, pose, variation=0):
+def neck(layer, p, rig, jaw, scaled):
+    """Pin the dorsal frill and the throat separately between shoulder and lower jaw."""
+    start = p.shoulder - 6
+    finish = (jaw - p.origin) @ p.axis * 200 / p.length + 6
+    if finish - start < 15:
+        return
+    base, width, _, _ = unroll(p, start, finish)
+    t = np.linspace(0, 1, 85)
+    x = start + (finish - start) * t
+    top = np.interp(x, np.arange(201), rig.back)
+    underside = np.interp(x, np.arange(201), rig.belly)
+    height = np.clip((underside - top) * 0.773, 0.135 * width, 0.431 * width)
+    height = np.maximum(height, (underside - top) * (0.60 - 0.13 * t))
+    dorsal = top + 0.047 * height
+    ventral = top + height
+    blend = np.clip((t - 0.36) / 0.64, 0, 1)
+    blend = blend**2 * (3.0 - 2 * blend)
+    jaw_y = (jaw - p.origin) @ p.down
+    join = jaw_y - 0.043 * height[-1]
+    ventral += blend * (join - ventral[-1])
+    dorsal += blend * (join - 0.51 * height[-1] - dorsal[-1])
+    # Straighten the source study around its own midline before mapping it
+    # onto the measured curves. The scutes stay on the underside.
+    if scaled:
+        hi = [0.252, 0.218, 0.268, 0.369, 0.446, 0.483, 0.512]
+        lo = [0.955, 0.86, 0.898, 0.949, 0.844, 0.77, 0.71]
+    else:
+        hi = [0.30, 0.262, 0.315, 0.40, 0.48, 0.52, 0.52]
+        lo = [0.962, 0.839, 0.877, 0.918, 0.891, 0.784, 0.71]
+    upper = np.interp(t, np.linspace(0, 1, len(hi)), hi)
+    lower = np.interp(t, np.linspace(0, 1, len(lo)), lo)
+    size = np.maximum(0.076 * width, ventral - dorsal) / np.maximum(0.32, lower - upper)
+    y = softened(dorsal - upper * size, 3.8)
+    layer.strip("spine", int(scaled), base, p.axis, p.down, width, y, y + softened(size, 4.2), 1.18)
+    return base + p.axis * (width * t[41]) + p.down * ventral[41]
+
+
+def long_tail(layer, p, rig, scaled):
+    """Use the rear crest for the tip and carry its line into the haunch."""
+    end = p.hip + 7
+    start = max(2, p.tail - 6)
+    base, width, _, _ = unroll(p, start, end)
+    t = np.linspace(0, 1, 85)
+    x = start + (end - start) * t
+    top = np.interp(x, np.arange(201), rig.back)
+    depth = np.interp(x, np.arange(201), rig.belly) - top
+    fraction = 0.162 + 0.444 * t**2 + 0.083 * np.sin(2.7 * np.pi * t)
+    centre = softened(top + fraction * depth, 3.8)
+    # Leave room for a fanned plume and reinforce the root without parallel outlines.
+    size = np.clip(0.51 * depth, 0.14 * width, 0.251 * width)
+    if scaled:
+        curve = [0.54, 0.567, 0.65, 0.78, 0.79, 0.64, 0.58, 0.55, 0.44]
+    else:
+        curve = [0.44, 0.45, 0.53, 0.667, 0.63, 0.54, 0.56, 0.58, 0.38]
+    upper = centre - np.interp(t, np.linspace(0, 1, len(curve)), curve) * size
+    layer.strip("spine", 2 + int(scaled), base, p.axis, p.down, width, upper, upper + size, 2.04)
+
+
+def on_flank(scene, p, pose, variation=0, rig=None):
     layer = Pigment(scene)
     ink = Graphite(scene, p, seed=p.brow + p.shoulder)
     ink.ridge()
-    tail(ink)
     plated = pose in ("mantle", "climb")
-    length = p.length
-    size = (p.lower[p.brow] - p.upper[p.brow]) / length
+    size = (p.lower[p.brow] - p.upper[p.brow]) / p.length
     if pose == "rest":
         index = 3 if p.axis[1] > 0.08 else 5
     elif plated:
         index = 2 if size > 0.12 else 4
-    elif size > 0.172 and length < 0.71 * max(scene.gray.shape):
+    elif size > 0.172 and p.length < 0.71 * max(scene.gray.shape):
         index = 1
     else:
         index = 0 if size > 0.076 else 4
     if variation:
         index = (1, 0, 4, 5, 2, 3)[index]
-    jaw = portrait(layer, p, pose, index)
     ink.draw.root.set("data-profile", str(index))
+    if rig is None:
+        rig = connect(scene, p, pose)
+    for leg in rig.legs:
+        if leg.far:
+            limb(layer, p, leg, plated)
+    long_tail(layer, p, rig, plated)
+    # Compute the cheek first so the throat actually terminates there.
+    jaw, draw_head = portrait(layer, p, pose, index)
+    throat = neck(layer, p, rig, jaw, plated)
+    if throat is not None:
+        root = rig.legs[2].root
+        chest = root + 0.37 * rig.legs[2].unit * p.down
+        entry = 0.48 * chest + 0.52 * throat + p.down * 0.008 * p.length
+        ink.line(chest, entry, throat, w=1.44, a=0.62)
+        end = jaw + 0.031 * p.axis * p.length
+        bend = 0.46 * throat + 0.54 * jaw + 0.014 * p.down * p.length
+        ink.line(throat, bend, end, w=1.61, a=0.87)
+        ink.line(throat - 0.006 * p.down * p.length, bend, end, w=1.15, a=0.59, light=True)
+        ink.shadow(throat, bend, end, -0.027 * p.down * p.length, 0.38)
+    draw_head()
     a, b = p.hip, p.shoulder
-    for far in [True, False]:
-        for j, hind in [(a, True), (b, False)]:
-            foot(layer, p, j, hind, far, pose, plated)
+    for leg in rig.legs:
+        if not leg.far:
+            limb(layer, p, leg, plated)
     folded(layer, p, pose, 2 * int(plated) + int(p.upper[a] < p.upper[b]))
-    # Lead the musculature from the real shoulder slope into the cheek.
-    unit = p.length / 200
-    gap = p.brow - b
-    a1 = p(b, 0.20)
-    a2 = p(b + 0.33 * gap, 0.405)
-    a3 = p(b + 0.91 * gap, 0.265)
-    a4 = jaw - p.down * min(0.055 * length, 0.51 * (p.lower[p.brow] - p.upper[p.brow]))
-    ink.line(a1, a2, a3, a4, w=1.54, a=0.73)
-    ink.line(a1 + 0.008 * p.down * length, a2, a3 + 0.009 * p.down * length, a4, w=1.02, light=True, a=0.52)
-    # Shoulder creases and overlapping, irregular rows of scales run tangentially to the face.
-    for j in range(3):
-        advance = 0.015 * j
-        for t in np.linspace(0.075 + advance, 0.62, 8 - j):
-            k = b + gap * t
-            girth = p.lower[round(k)] - p.upper[round(k)]
-            ds = min(0.11 * girth, unit * 2.15)
-            z = 0.18 + 0.104 * j + 0.074 * np.sin(t * 5)
-            root = p(k, z)
-            ink.line(
-                root,
-                root + 0.67 * p.down * ds,
-                root + 1.23 * p.axis * ds + 0.67 * p.down * ds,
-                root + 1.38 * p.axis * ds - 0.1 * p.down * ds,
-                w=1.08,
-                a=0.58,
-            )
-            ink.line(
-                root + 0.69 * p.down * ds,
-                root + p.down * ds + 0.86 * p.axis * ds,
-                w=0.81,
-                light=True,
-                a=0.44,
-            )
-    for i in range(8):
-        k = b + gap * (0.052 + 0.078 * i)
-        spur = p(k) - unit * ((2.14 + 0.91 * np.sin(i * 1.3)) * p.down + 2.18 * p.axis)
-        ink.line(p(k - 1.6), spur + unit * p.axis, spur, w=1.22, a=0.86)
-        ink.line(spur, p(k + 0.68, 0.019), p(k + 1.36), w=1.62)
-        ink.shadow(p(k - 1.6), spur, p(k + 1.36), unit * p.down * 2, 0.63)
-    # Only add the portions missing from the photograph, especially under the jaw.
-    start = p(b - 0.02 * gap, 0.738)
-    mid = p(b + 0.61 * gap, 0.937)
-    ink.line(start, mid, jaw, w=2.16, a=0.92)
-    ink.line(start, mid - 0.013 * length * p.down, jaw, w=1.15, light=True, a=0.72)
-    ink.shadow(start, mid, jaw, -0.035 * p.down * length, 0.39)
-    for t in np.linspace(0.08, 0.84, 10):
-        pt = (1 - t) ** 2 * start + 2 * (1 - t) * t * mid + t**2 * jaw
+    # Close the visible gap between the haunch and wing root along the
+    # lower surface. Hide the far wrist if it would poke out of the chest.
+    for leg in (rig.legs[0], rig.legs[2]):
+        u = leg.unit * p.axis
+        v = leg.unit * p.down
         ink.line(
-            pt,
-            pt - 0.013 * length * p.axis - 0.014 * length * p.down,
-            pt - 0.026 * length * p.down,
-            w=1.34,
-            a=0.85,
+            leg.root - 0.175 * u + 0.19 * v,
+            leg.root - 0.32 * u - 0.056 * v,
+            leg.root + 0.19 * u - 0.15 * v,
+            leg.root + 0.23 * u + 0.207 * v,
+            w=1.32,
+            a=0.67,
         )
-        ink.line(
-            pt + 0.002 * p.axis * length,
-            pt - 0.011 * length * p.axis - 0.014 * length * p.down,
-            pt - 0.023 * length * p.down,
-            w=0.9,
-            a=0.61,
-            light=True,
+        ink.shadow(
+            leg.root - 0.21 * u + 0.14 * v,
+            leg.root - 0.32 * u + 0.34 * v,
+            leg.root - 0.05 * u + 0.51 * v,
+            0.18 * u,
+            0.53,
         )
-    ink.line(p(a, 0.83), p((a + b) * 0.5, 0.9), p(b, 0.835), w=1.24, a=0.57)
+    # Subtle belly shading disappears into the real lower edge.
+    thigh, arm = rig.legs[0].root, rig.legs[2].root
+    mid = p(0.53 * a + 0.47 * b, 0.925)
+    start = thigh + 0.39 * rig.legs[0].unit * p.down
+    end = arm + 0.35 * rig.legs[2].unit * p.down
+    ink.line(start, mid, end, w=1.67, a=0.74)
+    ink.line(
+        start + 0.005 * p.down * p.length, mid, end + 0.005 * p.down * p.length, w=1.13, a=0.58, light=True
+    )
+    ink.shadow(start, mid, end, -0.042 * p.length * p.down, 0.52)
+    for t in np.linspace(0.18, 0.86, 12):
+        edge = (1 - t) ** 2 * start + 2 * (1 - t) * t * mid + t * t * end
+        ink.line(edge, edge - 0.024 * p.length * p.down - 0.011 * p.length * p.axis, w=0.84, a=0.61)
     return layer.finish(ink)
 
 
@@ -383,7 +471,7 @@ def coil_wing(layer, p):
     dx, dy = x - p.centre[0], y - p.centre[1]
     theta = np.degrees(np.arctan2(dy, dx)) % 360
     radius = np.hypot(dx, dy)
-    i = theta.astype(int)
+    i = theta.astype(int) % 360
     outer = p.outer[i]
     inner = p.inner[i]
     angle = (theta - p.turn) % 360
@@ -393,7 +481,15 @@ def coil_wing(layer, p):
     leading = np.interp(u, [0, 0.15, 0.4, 0.7, 1], [0.80, 0.59, 0.22, 0.11, 0.08])
     scale = 0.68 * (outer - inner) + 0.35 * p.radius
     v = (0.975 * outer - radius) / scale + 0.76 * leading
-    layer.lay(texture("limbs", 0, 2 * p.radius, 0.61 * p.radius), x0, y0, u, v, 1.67)
+    # Another sampled strip shares the same radius map. The tail follows the
+    # lower arc until it tucks under the wing, even when the rim is tilted.
+    s = (angle - 6) / 188.0
+    shift = np.interp(s, [0, 0.15, 0.4, 0.6, 0.82, 1], [0.41, 0.46, 0.66, 0.54, 0.56, 0.45])
+    breadth = (0.21 + 0.46 * s.clip(0, 1)) * p.radius
+    centre = outer - (outer - inner) * (0.273 + 0.36 * s.clip(0, 1))
+    depth = shift + (radius - centre) / breadth
+    layer.lay(texture("spine", 2, 3 * p.radius, 0.4 * p.radius), x0, y0, s, depth, 1.94)
+    layer.lay(texture("limbs", 0, 2 * p.radius, 0.61 * p.radius), x0, y0, u, v, 1.75, 0.87)
 
 
 def on_coil(scene, p, waking):
@@ -405,23 +501,7 @@ def on_coil(scene, p, waking):
     line = ink.line
     for start, end, depth in [(22, 315, 0), (159, 269, 0.93), (36, 142, 0.84)]:
         ink.draw.trace([r(i, depth) for i in range(start, end, 3)], 1.26, 0.71)
-    # The curled tail forms an irregular spiral along the lower edge.
-    for a in range(26, 184, 19):
-        t = (a - 26) / 171
-        v = 0.15 + 0.82 * t
-        first = r(a, v)
-        last = r(a + 19, v + 0.091)
-        bend = 2 * r(a + 9, v + 0.047) - 0.5 * (first + last)
-        ink.shadow(first, bend, last, 0.21 * (r(a + 9) - bend), 0.55)
-        line(first, bend, last, w=2.28)
-        line(r(a, v + 0.039), bend, r(a + 17, v + 0.125), w=1.08, light=True, a=0.68)
-    for a in range(53, 164, 9):
-        line(r(a, 0.16), r(a + 3, 0.31), r(a + 3, 0.51), w=1.03, a=0.71)
-    for j in range(5):
-        tip = r(-11 + j * 7, 0.68 - 0.132 * j)
-        bend = r(21, 0.76 - 0.13 * j)
-        line(r(42, 0.42), bend, tip, w=1.64)
-        line(tip, bend + 0.143 * (p.centre - bend), r(38, 0.43), w=1.12, a=0.74)
+    coil_wing(layer, p)
     # Tuck the cheek against the warm side of the folded wing. The measured
     # chord determines the size and tilt of the skull and determines the wrist.
     skull = q(0.237, -0.113)
@@ -434,21 +514,28 @@ def on_coil(scene, p, waking):
     width = min(length * 1.63, p.radius * 1.47)
     height = min(width * (0.64 if waking else 0.54), p.radius * 0.847)
     left = nose - width * 0.986 * axis - height * NOSE[index] * down
-    layer.stamp("heads", index, left, axis, down, width, height, 1.97)
+    head_args = ("heads", index, left, axis, down, width, height, 1.97)
     if waking:
         s, v, ew, eh = EYES[index]
         layer.iris = (left + s * width * axis + v * height * down, axis, down, width * ew, height * eh)
-    line(r(283, 0.16), r(318, 0.07), r(358, 0.49), skull + 0.20 * p.radius * down, w=2.1)
+    line(r(283, 0.16), r(318, 0.07), r(358, 0.49), skull + 0.20 * p.radius * down, w=1.76)
     for a in range(308, 353, 7):
         line(r(a, 0.2), r(a + 7, 0.56), r(a + 6, 0.73), w=1.18)
-    line(r(170, 0.42), q(-0.78, 0.23), q(-0.527, 0.42), w=1.86)
-    coil_wing(layer, p)
+    # Fold the back leg beneath the muzzle, bounded by the same interior arc.
+    heel = r(131, 0.77)
+    line(r(170, 0.42), q(-0.78, 0.23), heel, w=1.86)
+    line(r(168, 0.75), q(-0.57, 0.22), heel, w=1.67)
+    line(heel, q(-0.29, 0.47), r(78, 0.68), r(52, 0.67), w=1.92)
+    ink.shadow(heel, q(-0.01, 0.57), r(68, 0.66), q(0.0, 0.13) - p.centre, 0.56)
+    for i in range(7):
+        a = 74 + i * 9
+        line(r(a, 0.39), r(a + 2, 0.57), r(a + 6, 0.69), w=1.09, a=0.74)
     # Foreleg bends over the tail. Fit the wrist and claw pads to the inner edge.
     axis = q(-0.57, 0.65) - q(0.50, 0.63)
     axis /= max(1.0, np.linalg.norm(axis))
     down = np.array([axis[1], -axis[0]]) * (-1 if p.reflected else 1)
-    shoulder = q(0.41, -0.016)
-    contact = r(110, 0.967)
+    shoulder = q(0.50, -0.057)
+    contact = r(115, 1.03)
     width = np.clip((contact - shoulder) @ axis / 0.65, 0.61 * p.radius, 1.14 * p.radius)
     height = np.clip((contact - shoulder) @ down / 0.85, 0.47 * p.radius, 0.74 * p.radius)
     anchor = shoulder - 0.19 * width * axis - 0.098 * height * down
@@ -464,5 +551,6 @@ def on_coil(scene, p, waking):
         ink.shadow(start, bend, end, 0.11 * axis * p.radius, 0.37)
         line(start, bend, end, w=1.26)
         line(start, bend - 0.034 * p.radius * axis, end, w=0.82, light=True, a=0.61)
+    layer.stamp(*head_args)
     ink.draw.root.set("data-profile", str(index))
     return layer.finish(ink)

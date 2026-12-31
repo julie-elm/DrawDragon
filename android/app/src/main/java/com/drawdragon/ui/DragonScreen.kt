@@ -6,13 +6,16 @@ import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -26,9 +29,10 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -37,26 +41,85 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.font.FontFamily
-import kotlin.math.roundToInt
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
 import com.drawdragon.data.DragonFinder
 import com.drawdragon.data.ResultStore
-import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.coroutineScope
 import java.io.File
+import kotlin.math.roundToInt
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+
+private data class Reveal(val x: Float, val y: Float, val radius: Float, val width: Float, val height: Float) {
+    companion object {
+        fun fromSvg(svg: String): Reveal? {
+            val fields = svg.substringBefore('>').substringAfter("data-reveal=\"", "")
+                .substringBefore('"').split(' ').mapNotNull { it.toFloatOrNull() }
+            if (fields.size != 5 || !fields.all { it.isFinite() } || fields.drop(2).any { it <= 0f }) return null
+            return Reveal(fields[0], fields[1], fields[2], fields[3], fields[4])
+        }
+    }
+}
+
+@Composable
+private fun ResultImage(file: File, reveal: Reveal?, replay: Int, opacity: Float) {
+    val progress = remember(file) { Animatable(if (reveal == null) 1f else 0f) }
+    var loaded by remember(file) { mutableStateOf(false) }
+    LaunchedEffect(file, loaded, replay) {
+        if (reveal != null && loaded) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(1450, easing = LinearOutSlowInEasing))
+        }
+    }
+    AsyncImage(
+        model = file,
+        contentDescription = "Дракон",
+        onSuccess = { loaded = true },
+        alpha = opacity,
+        contentScale = ContentScale.Fit,
+        // Mask only the result layer. The original, gallery export and share file are unchanged.
+        modifier = Modifier.fillMaxSize()
+            .graphicsLayer {
+                compositingStrategy = if (progress.value < 1f) CompositingStrategy.Offscreen
+                    else CompositingStrategy.Auto
+            }
+            .drawWithContent {
+                val t = progress.value
+                if (reveal == null || t >= 1f) {
+                    drawContent()
+                } else if (t > 0f) {
+                    drawContent()
+                    val fit = minOf(size.width / reveal.width, size.height / reveal.height)
+                    val center = Offset(
+                        size.width * 0.5f + (reveal.x - reveal.width * 0.5f) * fit,
+                        size.height * 0.5f + (reveal.y - reveal.height * 0.5f) * fit,
+                    )
+                    val brush = Brush.radialGradient(
+                        0f to Color.Black, 0.75f to Color.Black, 1f to Color.Transparent,
+                        center = center, radius = maxOf(1f, reveal.radius * fit * t / 0.75f),
+                    )
+                    drawRect(brush, blendMode = BlendMode.DstIn)
+                }
+            },
+    )
+}
 
 @Composable
 fun DragonScreen() {
@@ -66,6 +129,8 @@ fun DragonScreen() {
     var resultFile by remember { mutableStateOf<File?>(null) }
     var variant by remember { mutableStateOf(0) }
     var held by remember { mutableStateOf(false) }
+    var reveal by remember { mutableStateOf<Reveal?>(null) }
+    var replay by remember(resultFile) { mutableStateOf(0) }
     var strength by remember { mutableStateOf(1f) }
     var missed by remember { mutableStateOf(false) }
     var classic by remember { mutableStateOf(false) }
@@ -129,13 +194,17 @@ fun DragonScreen() {
             message = null
             val attempt = if (classic == useClassic) variant else 0
             try {
-                val generated = DragonFinder.find(context, source, attempt, classic = useClassic)
+                var nextReveal: Reveal? = null
+                val generated = DragonFinder.find(context, source, attempt, classic = useClassic) {
+                    nextReveal = Reveal.fromSvg(it)
+                }
                 if (generated == null) {
                     missed = true
                     message = if (useClassic) "Попробуй другой ракурс или подойди ближе."
                         else "Связного контура не нашлось. Можно попробовать свободный рисунок."
                 } else {
                     missed = false
+                    reveal = nextReveal
                     resultFile = generated
                     variant = attempt + 1
                     classic = useClassic
@@ -205,7 +274,7 @@ fun DragonScreen() {
             text = when {
                 resultFile != null && held -> "Оригинал"
                 resultFile != null && classic -> "Свободный рисунок · удерживай для сравнения"
-                resultFile != null -> "Удерживай для сравнения · два касания для зума"
+                resultFile != null -> "Коснись для повтора · удерживай для сравнения"
                 else -> "Где-то здесь спрятался дракон"
             },
             fontSize = 14.sp,
@@ -228,14 +297,18 @@ fun DragonScreen() {
                     }
                     .pointerInput(resultFile) {
                         if (resultFile != null) {
+                            var comparing = false
                             detectTapGestures(
+                                onTap = { if (!comparing && reveal != null) replay += 1 },
                                 onDoubleTap = { pivot ->
                                     zoomAt(size, pivot, Offset.Zero, if (zoom > 1f) 1f else 2.5f)
                                 },
                                 onPress = {
+                                    comparing = false
                                     coroutineScope {
                                         val timer = launch {
                                             delay(160)
+                                            comparing = true
                                             held = true
                                         }
                                         try {
@@ -274,13 +347,7 @@ fun DragonScreen() {
                             modifier = Modifier.fillMaxSize(),
                         )
                         resultFile?.let {
-                            AsyncImage(
-                                model = it,
-                                contentDescription = "Дракон",
-                                alpha = if (held) 0f else strength,
-                                contentScale = ContentScale.Fit,
-                                modifier = Modifier.fillMaxSize(),
-                            )
+                            ResultImage(it, reveal, replay, if (held) 0f else strength)
                         }
                     }
                 }

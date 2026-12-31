@@ -48,7 +48,8 @@ select{max-width:90vw}
  .badge{top:9px;left:9px}
  .menu,nav .switch{width:100%;gap:5px}
  .menu select{width:100%}
- .switch button{flex-grow:1;font-size:13px;padding:7px 8px}
+ .switch button{flex-grow:1;font-size:13px;padding:7px 6px}
+ nav .switch button{font-size:12px;padding:7px 5px}
  .row{width:100%}
  #strength{flex:1}
  nav,footer{gap:12px}
@@ -70,6 +71,7 @@ select{max-width:90vw}
 <button id="new" aria-pressed="true">По контуру</button>
 <button id="before" aria-pressed="false">Версия 0.3</button>
 <button id="original" aria-pressed="false">Оригинал</button>
+<button id="play" hidden>Проявить</button>
 </div>
 <label class="row"><span class="small">Штрихи</span><input type="range" min="0" max="100" value="100" id="strength"><span id="value"></span></label>
 </nav>
@@ -99,7 +101,7 @@ if (device) {
  found.sort((a,b)=>(b.series==='test_photos'?b.index:0)-(a.series==='test_photos'?a.index:0));
 }
 const series=[...new Set(items.map(x=>x.series))];
-const title={'test_photos':'Контроль','sweep-input':'COCO128','picsum-input':'Picsum','fresh':'Серия из 42','unseen':'Новые кадры'};
+const title={'test_photos':'Контроль','sweep-input':'COCO128','picsum-input':'Picsum','fresh':'Серия из 42','unseen':'Серия из 47','trial':'Новые кадры'};
 const name=row=>(title[row.series]||row.series)+'  ·  '+(row.series==='test_photos'?['Плата','Кофе','Горы'][row.index-1]:'№ '+row.index);
 const groups=[['Все рисунки',found],['Без силуэта',items.filter(r=>!r.drawing)],...series.map(k=>[title[k]||k,items.filter(r=>r.series===k)])].filter(([,a])=>a.length);
 if(device){
@@ -120,7 +122,35 @@ function adjust(){
  get('overlay').style.opacity=value/100;
  get('value').textContent=value+'%';
 }
+let animation=0;
+function finishReveal(){
+ cancelAnimationFrame(animation);
+ get('overlay').style.maskImage='';
+ get('play').textContent='Проявить';
+ animation=0;
+}
+function startReveal(){
+ if (animation) {finishReveal();return;}
+ const row=visible[index],layer=get('overlay');
+ setMode('new');
+ if(!row.reveal || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+ const [x,y,r,w,h]=row.reveal.split(' ').map(Number);
+ const fit=Math.min(layer.clientWidth/w,layer.clientHeight/h);
+ const cx=layer.clientWidth/2+(x-w/2)*fit,cy=layer.clientHeight/2+(y-h/2)*fit;
+ get('play').textContent='Готово';
+ const start=performance.now();
+ function step(now){
+  const t=Math.max(0,Math.min((now-start)/1450,1));
+  if(t===1){finishReveal();return;}
+  const radius=Math.max(1,r*fit*(1-(1-t)**2)/.75);
+  layer.style.maskImage='radial-gradient(circle '+radius+'px at '+cx+'px '+cy+'px,black 75%,transparent 100%)';
+  animation=requestAnimationFrame(step);
+ }
+ step(start);
+}
+get('play').onclick=startReveal;
 function setMode(m){
+ finishReveal();
  const row=visible[index];
  mode=m;
  const src=m==='new'?row.drawing:m==='before'?row.prior:null;
@@ -155,6 +185,7 @@ function show(i){
  get('position').textContent=(index+1)+' / '+visible.length;
  get('new').disabled=!row.drawing;
  get('before').disabled=!row.prior;
+ get('play').hidden=!row.drawing||!row.reveal||matchMedia('(prefers-reduced-motion: reduce)').matches;
  get('explain').textContent=!row.drawing?'Не нашлось цельной поверхности для этой позы.':row.prior?'Удерживай фото, чтобы убрать штрихи. Отпусти, чтобы вернуть.':'На этом кадре в версии 0.3 рисунка не было.';
  if(device) get('explain').textContent=!row.drawing?(row.prior?'В '+version+' пропуск. Можно открыть предыдущий рисунок.':'Подходящего контура не нашлось.'):row.ms+' мс · Удерживай для сравнения, двойной клик приближает.';
  setMode(!row.drawing?'original':mode==='before'&&row.prior?'before':'new');
@@ -197,5 +228,6 @@ change();
 const requested=new URLSearchParams(location.hash.slice(1));
 const at=visible.findIndex(r=>r.series===requested.get('set') && r.index===Number(requested.get('n')));
 if(at>=0)show(at);
+if(requested.has('play')&&visible[index].reveal) get('overlay').decode().then(startReveal);
 </script>
 </html>

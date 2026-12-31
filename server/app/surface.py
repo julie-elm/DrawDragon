@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 import cv2
 import numpy as np
 
+from .anatomy import Skeleton, connect
 from .articulation import NoSilhouette
 from .flank import Flank, profile, same_surface
 from .graphite import on_coil, on_flank
@@ -21,13 +22,14 @@ class Candidate:
     score: float
     support: int
     alternate: bool = False
+    rig: Skeleton | None = None
 
     def render(self, scene):
         p = self.form
         if isinstance(p, Coil):
             drawing = on_coil(scene, p, self.pose == "awake")
         else:
-            drawing = on_flank(scene, p, self.pose, self.alternate)
+            drawing = on_flank(scene, p, self.pose, self.alternate, self.rig)
         if drawing is None:
             return None
         family = "membrane" if self.pose in ("mantle", "climb") else "feather"
@@ -166,6 +168,38 @@ def open_contours(scene, lab):
     yield from sorted(candidates, key=lambda s: s.quality, reverse=True)[:6]
 
 
+def rank_pose(scene, candidate):
+    """Reward an uninterrupted body with stable contacts and readable facial features."""
+    p = candidate.form
+    if isinstance(p, Coil):
+        ratio = np.percentile(p.outer, 90) / np.percentile(p.outer, 10)
+        penalty = 0.28 * max(0, ratio - 1.42)
+        candidate.score += 0.09 - penalty
+        return
+    rig = connect(scene, p, candidate.pose)
+    candidate.rig = rig
+    # Compare local detail in the head and wing with contrast across their real edges.
+    col = np.linspace(p.hip, p.snout, 74)
+    heights = np.interp(col, np.arange(len(rig.back)), rig.back)
+    depths = np.interp(col, np.arange(len(rig.belly)), rig.belly) - heights
+    offsets = np.linspace(-0.15, 1.15, 17)[:, None]
+    at = (
+        p.origin
+        + p.axis * (col * p.length / 200)[:, None]
+        + p.down * (heights + depths * offsets)[:, :, None]
+    )
+    levels = cv2.remap(
+        scene.gray, at.astype(np.float32), None, cv2.INTER_LINEAR, borderMode=cv2.BORDER_REPLICATE
+    ).astype(float)
+    drops = np.stack((abs(levels[0] - levels[4]), abs(levels[-1] - levels[-5])))
+    contrast = np.minimum(drops, 62).mean() / 62
+    texture = abs(np.diff(levels[4:-4], axis=0))
+    clutter = np.minimum(1, texture[:, -20:].mean() / 43)
+    balance = abs((p.shoulder - p.tail) / (p.snout - p.tail) - 0.51)
+    balance += 0.09 * max(0.0, 29 - (p.brow - p.shoulder))
+    candidate.score += rig.score + 0.12 * contrast - 0.23 * clutter - 0.24 * balance
+
+
 def options(scene, rgb):
     if min(scene.gray.shape) < 80 or scene.gray.std() < 5:
         return []
@@ -201,6 +235,8 @@ def options(scene, rgb):
                     results.append(Candidate(form, behavior(form), form.score, i))
             if len(results) >= 5:
                 break
+    for candidate in results:
+        rank_pose(scene, candidate)
     results.sort(key=lambda c: c.score, reverse=True)
     # First try another object, then the opposite direction on the same one.
     seen = set()
@@ -230,7 +266,7 @@ def options(scene, rgb):
             ordered.append(Candidate(p, "awake", best.score, best.support))
         else:
             new = "mantle" if best.pose == "folded" else "folded"
-            ordered.append(replace(best, pose=new))
+            ordered.append(replace(best, pose=new, rig=None))
             ordered.append(replace(best, alternate=True))
     return ordered
 
