@@ -9,6 +9,7 @@ import cv2
 import numpy as np
 
 from .anatomy import connect, softened
+from .collar import Head, fit_neck
 from .flank import Graphite
 from .pencil import accepted
 
@@ -42,6 +43,15 @@ EYES = (
     (0.71, 0.526, 0.082, 0),
     (0.735, 0.50, 0.058, 0.032),
     (0.71, 0.558, 0.081, 0),
+)
+# Nape search centre and crown height on the study sheet, excluding horns.
+NAPE = (
+    (0.44, 0.427, 0.294),
+    (0.398, 0.373, 0.25),
+    (0.468, 0.42, 0.328),
+    (0.50, 0.43, 0.327),
+    (0.498, 0.405, 0.297),
+    (0.495, 0.413, 0.296),
 )
 NOSE = (0.677, 0.651, 0.663, 0.71, 0.677, 0.708)
 
@@ -275,37 +285,59 @@ def portrait(layer, p, pose, index):
     upper = upper * (1 - blend) + ridge * blend
     upper = cv2.GaussianBlur(upper[:, None], (1, 0), 2.75).ravel()
 
-    def draw_head(throat):
-        # Tuck the mane behind the jaw line on tight bends. Keep the eye and
-        # muzzle fixed while compressing just the trailing cheek tufts.
-        below = upper + h
-        tile = texture("heads", index, width, h)
-        if throat is not None:
-            span, curve = throat
-            at = jaw_u + np.linspace(-span / width, 0, len(curve))
-            bottom = np.interp(t, at, curve)
-            edge = underside("heads", index)
-            border = np.interp(t, np.linspace(0, 1, len(edge)), edge)
-            overhang = np.maximum(0, upper + h * border - bottom)
-            lift = np.minimum(.35*h, softened(overhang, 2.8)) * np.clip((jaw_u-t)/.09,0,1)
-            below = below-lift
-            u = np.linspace(0,1,tile.shape[1])
-            z = np.linspace(0,1,tile.shape[0])[:,None]
-            contour = np.interp(u,at,curve)
-            column = np.interp(u,t,upper)+z*np.interp(u,t,below-upper)
-            keep = np.clip((contour+1.4-column)/2.5,0,1)
-            tile = np.uint8(tile*np.where(u<jaw_u,keep,1.))
-        layer.strip("heads",index,base,p.axis,p.down,width,upper,below,1.81,source=tile)
+    # The nape is a real pencil stroke in the mane, below the horns. Mark
+    # a search area on each study (in UV units) and find its strongest tuft.
+    nape_u, nape_v, roof = NAPE[index]
+    u0, v0 = np.meshgrid(
+        np.linspace(nape_u - 0.048, nape_u + 0.048, 23), np.linspace(nape_v - 0.061, nape_v + 0.061, 25)
+    )
+    sample = cv2.remap(
+        raw,
+        (u0 * (raw.shape[1] - 1)).astype(np.float32),
+        (v0 * (raw.shape[0] - 1)).astype(np.float32),
+        cv2.INTER_LINEAR,
+    )
+    score = sample.astype(float) - 64 * (((u0 - nape_u) / 0.048) ** 2 + ((v0 - nape_v) / 0.061) ** 2)
+    pick = score.argmax()
+    nape_u, nape_v = float(u0.flat[pick]), float(v0.flat[pick])
 
-    if eh:
-        centre = base + p.axis * width * s + p.down * (np.interp(s, t, upper) + h * v)
-        layer.iris = (centre, p.axis, p.down, max(5.0, width * ew * 1.16), max(3.2, h * eh * 1.34))
-    # The jaw attaches on the underside of the actual profile, at the end of
-    # the cheek. Use the same coordinates as the inverse map in draw_head.
     jaw_u = 0.68
-    v = underside("heads", index)[round(jaw_u * (raw.shape[1] - 1))]
-    jaw = base + p.axis * width * jaw_u + p.down * (np.interp(jaw_u, t, upper) + v * h)
-    return jaw, draw_head
+    border = underside("heads", index)
+    jaw_v = border[round(jaw_u * (raw.shape[1] - 1))]
+
+    def position(u, f):
+        return base + p.axis * width * u + p.down * (np.interp(u, t, upper) + f * h)
+
+    head = Head(position(nape_u, nape_v), position(jaw_u, jaw_v), h * (jaw_v - roof))
+    if eh:
+        layer.iris = (position(s, v), p.axis, p.down, max(5.0, width * ew * 1.16), max(3.2, h * eh * 1.34))
+
+    def draw_head(collar):
+        tile = texture("heads", index, width, h)
+        # Compress only the tufts below the nape, so the upper attachment
+        # and brow stay registered as the lower edge bends to the throat.
+        if collar is not None:
+            cols = np.linspace(0, 1, tile.shape[1])
+            rows = np.linspace(0, 1, tile.shape[0])[:, None]
+            at = jaw_u + np.linspace(-collar.width / width, 0, len(collar.throat))
+            limit = (np.interp(cols, at, collar.throat) - np.interp(cols, t, upper)) / h
+            ends = np.interp(cols, np.linspace(0, 1, len(border)), border)
+            lift = softened(np.maximum(0.0, ends - limit), max(1.0, 0.017 * len(cols)))
+            lift *= np.clip((jaw_u - cols) / 0.09, 0, 1)
+            start = nape_v + 0.03
+            squeeze = np.minimum(0.64, lift / np.maximum(0.05, ends - start))
+            z = rows + np.maximum(0.0, rows - start) * squeeze / (1.0 - squeeze)
+            tile = cv2.remap(
+                tile,
+                np.broadcast_to(np.arange(tile.shape[1], dtype=np.float32), tile.shape),
+                (z * (tile.shape[0] - 1)).astype(np.float32),
+                cv2.INTER_LINEAR,
+            )
+            keep = np.clip(((limit - rows) * h + 1.4) / 2.5, 0, 1)
+            tile = np.uint8(tile * np.where(cols < jaw_u, keep, 1.0))
+        layer.strip("heads", index, base, p.axis, p.down, width, upper, upper + h, 1.81, source=tile)
+
+    return head, draw_head
 
 
 def folded(layer, p, pose, index):
@@ -393,32 +425,57 @@ def hide_far_arm(layer, p, base, width, throat):
     region[j[hidden], i[hidden]] = 0
 
 
-def neck(layer, p, rig, jaw, scaled):
-    """Drive both sides of the neck with one fitted throat-to-jaw boundary."""
-    start = p.shoulder - 11
-    finish = (jaw - p.origin) @ p.axis * 200 / p.length
-    if finish - start < 10:
+def trace_nape(layer, p, collar, head):
+    """Continue the strongest stroke at the base of the mane up to the skull."""
+    length = collar.width * collar.join
+    u = np.linspace(0.075, 1, max(12, round(length)))
+    z = np.interp(u * collar.join, np.linspace(0, 1, len(collar.back)), collar.back)
+    mid = collar.base + (u * length)[:, None] * p.axis + z[:, None] * p.down
+    # Snap to overlapping feathers/scales instead of running a parallel outline.
+    band = max(2, min(6, round(0.09 * head.skull_depth)))
+    samples = np.arange(-band, band + 1)
+    probe = mid[:, None, :] + samples[None, :, None] * p.down
+    levels = cv2.remap(layer.mask, probe.astype(np.float32), None, cv2.INTER_LINEAR)
+    weights = levels * np.exp(-2.0 * np.square(samples / band))
+    shift = softened((weights @ samples) / (weights.sum(axis=1) + 18), 2.5)
+    path = mid + (shift * np.clip((1.0 - u) / 0.14, 0, 1))[:, None] * p.down
+    path[-1] = head.nape
+    # Once the stroke runs into the tuft connected to the nape, tuck it
+    # behind that tuft. Crossing the horn from the front would split it.
+    tip = np.flatnonzero(u > 0.72)[0]
+    head_path = path[tip:]
+    ax, ay, aw, ah = cv2.boundingRect(head_path.astype(np.float32))
+    left = max(0, ax - band)
+    top = max(0, ay - band)
+    area = layer.mask[top : ay + ah + band, left : ax + aw + band]
+    if area.size:
+        local = np.rint(head_path - [left, top]).astype(int)
+        h, w = area.shape
+        xi, yi = local[:, 0].clip(0, w - 1), local[:, 1].clip(0, h - 1)
+        _, regions = cv2.connectedComponents(np.uint8(area > 167))
+        component = regions[yi[-1], xi[-1]]
+        if component:
+            hits = np.flatnonzero(regions[yi, xi] == component)
+            path = path[: tip + hits[0] + 3]
+    # Max blend only ink; a pale backing or an extra vector line would recreate the seam.
+    x, y, w, h = cv2.boundingRect(path.astype(np.float32))
+    left = max(0, x - 3)
+    top = max(0, y - 3)
+    roi = layer.mask[top : y + h + 3, left : x + w + 3]
+    if not roi.size:
         return
-    base, width, _, _ = unroll(p, start, finish)
-    t = np.linspace(0, 1, 85)
-    x = start + (finish - start) * t
-    top = np.interp(x, np.arange(201), rig.back)
-    underside_y = np.interp(x, np.arange(201), rig.belly)
-    # Let the shoulder and lower jaw own the endpoints. Suppress isolated
-    # dips in the photographed edge rather than drawing a second connector.
-    height = np.clip((underside_y - top) * 0.755, 0.13 * width, 0.425 * width)
-    height = np.maximum(height, (underside_y - top) * (0.59 - 0.13 * t))
-    chest = (rig.legs[2].root - p.origin) @ p.down + 0.42 * rig.legs[2].unit
-    chin = (jaw - p.origin) @ p.down
-    trend = (1 - t) * chest + t * chin
-    fit = softened(top + height, 6)
-    bend = np.clip(fit - trend, -0.155 * width, 0.155 * width)
-    throat = trend + np.sin(t * np.pi) ** 1.35 * bend
-    throat += np.sin(np.pi * t) * 0.016 * width
+    guide = np.zeros_like(roi)
+    points = np.int32(np.rint((path - [left, top]) * 16))
+    cv2.polylines(guide, [points], False, 242, 1, cv2.LINE_AA, 4)
+    np.maximum(roi, guide, out=roi)
+
+
+def neck(layer, p, rig, head, scaled):
+    """Warp the two edges onto the back and throat and lock the crest to the mane."""
+    collar = fit_neck(p, rig, head)
+    t = np.linspace(0, 1, len(collar.back))
     if not rig.legs[3].up:
-        hide_far_arm(layer, p, base, width, throat)
-    # Fit the bottom of the scutes directly to this curve. A single
-    # scale factor applied to the whole strip used to leave a second jaw.
+        hide_far_arm(layer, p, collar.base, collar.width, collar.throat)
     index = int(scaled)
     edge = underside("spine", index)
     bottom = np.interp(t, np.linspace(0, 1, len(edge)), edge)
@@ -429,23 +486,29 @@ def neck(layer, p, rig, jaw, scaled):
         if scaled
         else [0.30, 0.262, 0.315, 0.40, 0.48, 0.52, 0.52],
     )
-    extent = np.maximum(0.26, bottom - ridge)
-    depth = softened(np.clip(throat - top, 0.105 * width, 0.438 * width), 4)
-    projected = np.minimum(depth / extent, 0.78 * width)
-    projected = softened(projected, 4.2)
-    y = throat - bottom * projected
-    # Stop the crest behind the mane, but carry the last scutes to the cheek.
-    tile = texture("spine", index, width, float(np.median(projected)))
+    # Stop scaling the upper strip at the nape. Only the throat continues
+    # under the cheek. The previous fixed fade ended ahead of short manes.
+    depth = np.maximum(collar.throat - collar.back, 0.12 * head.skull_depth)
+    height = depth / np.maximum(0.14, bottom - ridge)
+    y = collar.throat - bottom * height
+    tile = texture("spine", index, collar.width, float(np.median(height)))
     u = np.linspace(0, 1, tile.shape[1])
     v = np.linspace(0, 1, tile.shape[0])[:, None]
     line = np.interp(u, t, bottom)
-    in_front = np.clip((v - line + 0.29) / 0.11, 0, 1)
-    fade = np.clip((0.738 + 0.31 * in_front - u) / 0.15, 0, 1)
-    fade *= np.clip(u / 0.106, 0, 1)
-    # Faint marks on the page outside the measured contour must not bleed under the jaw.
-    tile = np.uint8(tile * fade * np.clip((line + 0.045 - v) / 0.031, 0, 1))
-    layer.strip("spine", index, base, p.axis, p.down, width, y, y + projected, 1.22, source=tile)
-    return width, throat
+    dorsal = np.interp(u, t, ridge)
+    scutes = np.clip(((v - dorsal) / (line - dorsal) - 0.43) / 0.16, 0, 1)
+    # Keep a continuous dark base underneath separated spines. Fade only
+    # the tips as they disappear between the tufts behind the ear.
+    under = np.clip((collar.join + 0.037 - u) / 0.041, 0, 1)
+    tips = np.clip((collar.join - u) / 0.146, 0, 1)
+    feather = np.clip((dorsal - v) / 0.11, 0, 1)
+    crest = under * (1.0 - feather + feather * tips)
+    fade = (1.0 - scutes) * crest + scutes * np.clip((1.028 - u) / 0.115, 0, 1)
+    fade *= np.clip(u / 0.054, 0, 1)
+    fade *= np.clip((line + 0.045 - v) / 0.031, 0, 1)
+    tile = np.uint8(tile * fade)
+    layer.strip("spine", index, collar.base, p.axis, p.down, collar.width, y, y + height, 1.35, source=tile)
+    return collar
 
 
 def long_tail(layer, p, rig, scaled):
@@ -492,21 +555,23 @@ def on_flank(scene, p, pose, variation=0, rig=None):
         if leg.far:
             limb(layer, p, leg, plated)
     # Compute the cheek first so the throat actually terminates there.
-    jaw, draw_head = portrait(layer, p, pose, index)
-    throat = neck(layer, p, rig, jaw, plated)
+    head, draw_head = portrait(layer, p, pose, index)
+    collar = neck(layer, p, rig, head, plated)
     # Report the exact region sampled by the rig for enlarged A/B inspection.
     positions = np.arange(p.shoulder - 5, p.snout + 1)
     column = p.origin + p.axis * (positions * p.length / 200)[:, None]
     upper = column + rig.back[positions, None] * p.down
     lower = column + rig.belly[positions, None] * p.down
-    region = np.vstack((upper, lower, jaw))
+    region = np.vstack((upper, lower, head.jaw, head.nape))
     h, w = scene.gray.shape
     pad = 0.043 * p.length
     left, top = np.maximum(0, np.floor(region.min(axis=0) - pad)).astype(int)
     right, bottom = np.minimum((w, h), np.ceil(region.max(axis=0) + pad)).astype(int)
     ink.draw.root.set("data-neck", f"{left} {top} {right} {bottom}")
     long_tail(layer, p, rig, plated)
-    draw_head(throat)
+    draw_head(collar)
+    if collar is not None:
+        trace_nape(layer, p, collar, head)
     a, b = p.hip, p.shoulder
     for leg in rig.legs:
         if not leg.far:

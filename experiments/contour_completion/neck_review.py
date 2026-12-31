@@ -25,7 +25,8 @@ def roi(path, bounds):
         return "data:image/png;base64," + base64.b64encode(buf.getvalue()).decode()
 
 
-def assemble(pairs, output, first=None):
+def assemble(pairs, output, first=None, version="0.6.2"):
+    previous_version={"0.6.1":"0.6.0","0.6.2":"0.6.1"}[version]
     rows = []
     for group, previous, current in pairs:
         old, new = read_table(Path(previous)), read_table(Path(current))
@@ -61,6 +62,7 @@ def assemble(pairs, output, first=None):
         rows.sort(key=lambda r: r["source"] != first)
     output.parent.mkdir(exist_ok=True, parents=True)
     page = Path(__file__).with_name("neck.template.html").read_text(encoding="utf-8")
+    page=page.replace("{{before}}",previous_version).replace("{{after}}",version)
     payload = json.dumps(rows, separators=(",", ":"), ensure_ascii=False).replace("<", "\\u003c")
     output.write_text(page.replace("/*DATA*/", payload), encoding="utf-8")
     print(len(rows), "pairs")
@@ -71,7 +73,8 @@ if __name__ == "__main__":
     parser.add_argument(
         "--pair", nargs=3, action="append", required=True, metavar=("SERIES", "PREVIOUS", "CURRENT")
     )
+    parser.add_argument("--version",choices=("0.6.1","0.6.2"),default="0.6.2")
     parser.add_argument("--first", help="Optional filename to display on opening the viewer")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    assemble(args.pair, args.output, args.first)
+    assemble(args.pair, args.output, args.first, args.version)

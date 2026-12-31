@@ -54,8 +54,8 @@ footer{font-size:14px;margin:12px 0}
 <div class="row"><button class="arrow" id="prev" aria-label="Назад">←</button><span id="pos"></span><button class="arrow" id="next" aria-label="Вперёд">→</button></div>
 </nav>
 <div id="pair">
-<figure id="left"><figcaption>Было · 0.6.0</figcaption><img id="old" alt="Предыдущий рисунок"></figure>
-<figure id="right"><figcaption id="caption">Стало · 0.6.1</figcaption><img id="fresh" alt="Исправленный рисунок" draggable="false"></figure>
+<figure id="left"><figcaption>Было · {{before}}</figcaption><img id="old" alt="Предыдущий рисунок"></figure>
+<figure id="right"><figcaption id="caption">Стало · {{after}}</figcaption><img id="fresh" alt="Исправленный рисунок" draggable="false"></figure>
 </div>
 <footer><span>Удерживай новый фрагмент или пробел для сравнения с прежним.</span><span id="size"></span></footer>
 <div id="strip"></div>
@@ -71,7 +71,7 @@ let visible=data,index=0,held=false;
 function compare(value){
  held=value;
  id('fresh').src=visible[index][value?'before':'after'];
- id('caption').textContent=value?'Было · 0.6.0':'Стало · 0.6.1';
+ id('caption').textContent=value?'Было · {{before}}':'Стало · {{after}}';
 }
 function show(i){
  index=(i+visible.length)%visible.length;

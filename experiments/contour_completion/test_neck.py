@@ -1,7 +1,6 @@
 """Neck regressions. Use synthetic geometry, both orientations and every head study."""
 
 import unittest
-from unittest.mock import patch
 
 import cv2
 import numpy as np
@@ -9,7 +8,15 @@ import numpy as np
 from server.app.anatomy import connect
 from server.app.contours import raster
 from server.app.flank import Flank
-from server.app.graphite import Pigment, hide_far_arm, neck, on_flank, plate, portrait
+from server.app.graphite import (
+    Pigment,
+    hide_far_arm,
+    neck,
+    on_flank,
+    plate,
+    portrait,
+    trace_nape,
+)
 from server.app.subjects import Scene
 
 
@@ -60,13 +67,15 @@ class NeckTests(unittest.TestCase):
             for index in range(6):
                 with self.subTest(mirror=mirror, index=index):
                     ink = Pigment(scene)
-                    jaw, head = portrait(ink, p, "folded", index)
-                    with patch("server.app.graphite.hide_far_arm", wraps=hide_far_arm) as occlusion:
-                        boundary = neck(ink, p, rig, jaw, index in (2, 4))
-                    _, _, base, width, throat = occlusion.call_args.args
-                    np.testing.assert_allclose(base + width * p.axis + throat[-1] * p.down, jaw, atol=0.5)
-                    head(boundary)
-                    x, y = jaw.round().astype(int)
+                    head, draw_head = portrait(ink, p, "folded", index)
+                    boundary = neck(ink, p, rig, head, index in (2, 4))
+                    base, width, throat = boundary.base, boundary.width, boundary.throat
+                    np.testing.assert_allclose(
+                        base + width * p.axis + throat[-1] * p.down, head.jaw, atol=0.5
+                    )
+                    draw_head(boundary)
+                    trace_nape(ink, p, boundary, head)
+                    x, y = head.jaw.round().astype(int)
                     self.assertGreater(ink.mask[y - 4 : y + 4, x - 4 : x + 4].max(), 55)
                     # Inspect the clear strip immediately below the scutes, leaving
                     # the last few cheek feathers and the shoulder out of the sample.
@@ -101,3 +110,33 @@ class NeckTests(unittest.TestCase):
             hide_far_arm(layer, p, base, 60.0, np.full(30, 14.0))
             self.assertFalse(layer.mask[:105].any())
             self.assertTrue((layer.mask[106:135, 310:370] == 160).all())
+
+    def test_dorsal_join_and_thickness_on_broad_surfaces(self):
+        for mirror in (False, True):
+            for depth in (45, 108, 149):
+                scene, p, _ = fixture(mirror)
+                p.upper[:] = np.linspace(-22, 42, 201)
+                p.lower[:] = p.upper + depth
+                rig = connect(scene, p, "folded")
+                for index in range(6):
+                    with self.subTest(mirror=mirror, depth=depth, index=index):
+                        ink = Pigment(scene)
+                        head, draw_head = portrait(ink, p, "folded", index)
+                        collar = neck(ink, p, rig, head, index in (2, 4))
+                        draw_head(collar)
+                        trace_nape(ink, p, collar, head)
+                        t = np.linspace(0, 1, len(collar.back))
+                        u = np.linspace(0.18, 1, 128) * collar.join
+                        top = np.interp(u, t, collar.back)
+                        throat = np.interp(u, t, collar.throat)
+                        thickness = (throat - top) / head.skull_depth
+                        self.assertTrue(np.all(np.diff(thickness) <= 1e-4))
+                        self.assertTrue(0.52 < thickness[-1] < 0.72)
+                        self.assertLess(thickness[len(u) // 2], 0.91)
+                        section = collar.base + (u * collar.width)[:, None] * p.axis + top[:, None] * p.down
+                        np.testing.assert_allclose(section[-1], head.nape, atol=0.4)
+                        # Test actual pencil pixels, not just the centreline.
+                        radius = max(2, round(head.skull_depth * 0.075))
+                        px, py = np.rint(section).astype(int).T
+                        zone = cv2.dilate(ink.mask, np.ones((radius * 2 + 1, radius * 2 + 1), np.uint8))
+                        self.assertGreater(int(zone[py, px].min()), 80)

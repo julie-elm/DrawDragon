@@ -16,7 +16,7 @@ def image(path):
     return "data:image/" + kind + ";base64," + base64.b64encode(path.read_bytes()).decode()
 
 
-def assemble(inputs, baseline, credits, destination, previous=(), version="0.6.1"):
+def assemble(inputs, baseline, credits, destination, previous=(), version="0.6.2"):
     rows = []
     known = set()
     prev = {}
@@ -31,6 +31,7 @@ def assemble(inputs, baseline, credits, destination, previous=(), version="0.6.1
         version_map={
             "0.5":("0.4","validation_v4",("comparison.json","fresh.json")),
             "0.6":("0.5","validation_v5",("compare.json","archive.json","new.json")),
+            "0.6.2":("0.6.1","validation_v61",("compare.json","archive.json","new.json","trial.json")),
             "0.6.1":("0.6","validation_v6",("compare.json","archive.json","new.json","trial.json")),
         }
         comparison,directory,manifests=version_map[version]
@@ -105,7 +106,7 @@ if __name__ == "__main__":
         default=[],
         help="Previous release results for each --pair, in the same order",
     )
-    parser.add_argument("--version", default="0.6.1")
+    parser.add_argument("--version", default="0.6.2")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--credits", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, required=True)
