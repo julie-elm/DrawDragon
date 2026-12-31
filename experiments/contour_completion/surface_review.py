@@ -16,7 +16,7 @@ def image(path):
     return "data:image/" + kind + ";base64," + base64.b64encode(path.read_bytes()).decode()
 
 
-def assemble(inputs, baseline, credits, destination, previous=(), version="0.6"):
+def assemble(inputs, baseline, credits, destination, previous=(), version="0.6.1"):
     rows = []
     known = set()
     prev = {}
@@ -28,15 +28,13 @@ def assemble(inputs, baseline, credits, destination, previous=(), version="0.6")
             raise ValueError(
                 "Provide one previous Android directory per input pair and no desktop baseline"
             )
-        against_v5 = version == "0.6"
-        reports = (
-            Path(__file__).parents[1] / "outputs" / ("validation_v5" if against_v5 else "validation_v4")
-        )
-        manifests = (
-            ("compare.json", "archive.json", "new.json")
-            if against_v5
-            else ("comparison.json", "fresh.json")
-        )
+        version_map={
+            "0.5":("0.4","validation_v4",("comparison.json","fresh.json")),
+            "0.6":("0.5","validation_v5",("compare.json","archive.json","new.json")),
+            "0.6.1":("0.6","validation_v6",("compare.json","archive.json","new.json","trial.json")),
+        }
+        comparison,directory,manifests=version_map[version]
+        reports=Path(__file__).parents[1]/"outputs"/directory
         for path in manifests:
             for record in json.loads((reports / path).read_text(encoding="utf-8")):
                 prev[record["sha256"]] = record
@@ -78,7 +76,7 @@ def assemble(inputs, baseline, credits, destination, previous=(), version="0.6")
             if previous:
                 prior = prev[sha]
                 row["previous"] = prior["status"]
-                row["comparison"] = "0.5" if against_v5 else "0.4"
+                row["comparison"] = comparison
                 if prior["status"] == "drawn":
                     row["prior"] = image(previous[pair] / (prior["source"] + ".png"))
             row["original"] = image(path)
@@ -107,7 +105,7 @@ if __name__ == "__main__":
         default=[],
         help="Previous release results for each --pair, in the same order",
     )
-    parser.add_argument("--version", default="0.6")
+    parser.add_argument("--version", default="0.6.1")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--credits", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, required=True)

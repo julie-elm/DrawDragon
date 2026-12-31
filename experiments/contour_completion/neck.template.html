@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DrawDragon · Голова и шея</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--amber:#f2d293;--pale:#a9bbc1;--panel:#213034}
+body{margin:0;background:#10181c;color:#f8f2e7;font:15px/1.45 "Segoe UI",sans-serif}
+main{width:min(1460px,94%);margin:clamp(16px,4vh,58px) auto}
+header,footer,.row,nav{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header,footer,nav{justify-content:space-between}
+small{font:600 12px/1.4 "Segoe UI",sans-serif;color:var(--amber);letter-spacing:2px}
+h1{font:normal clamp(27px,4vw,42px)/1.2 Georgia,serif;margin:4px 0}
+p,footer{color:var(--pale)}
+select,button{background:var(--panel);color:inherit;border:1px solid #38494d;padding:9px 14px;cursor:pointer;border-radius:8px;font:inherit;max-width:100%}
+button:focus-visible,select:focus-visible{outline:2px solid var(--amber)}
+button[aria-pressed=true],button:hover{background:var(--amber);color:#152329}
+#pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+figure{margin:0}
+figcaption{padding:9px 0 7px;font-size:14px;color:var(--pale)}
+#right figcaption{color:var(--amber)}
+figure img{display:block;width:100%;height:auto;max-height:58vh;object-fit:contain;background:#091114;border-radius:10px}
+#pair.single{grid-template-columns:1fr}
+#pair.single #left{display:none}
+#pair.single img{max-height:63vh}
+#right{touch-action:pan-y;cursor:pointer;user-select:none;-webkit-touch-callout:none}
+nav{margin:14px 0 4px;border-top:1px solid #273538;padding-top:14px}
+#pos{font-variant-numeric:tabular-nums;min-width:76px;text-align:center}
+.arrow{font-size:21px;padding:4px 15px}
+footer{font-size:14px;margin:12px 0}
+#strip{display:flex;gap:8px;overflow:auto;scrollbar-width:thin;padding:5px 1px 10px}
+#strip button{padding:0;flex-shrink:0;width:104px;height:60px;border:2px solid transparent;overflow:hidden}
+#strip button[aria-pressed=true]{border-color:var(--amber)}
+#strip img{display:block;object-fit:cover;width:100%;height:100%}
+@media(max-width:750px){
+ #pair{grid-template-columns:1fr;gap:3px}
+ #pair img{max-height:29vh}
+ header select{width:100%}
+ nav,.row,footer,header{gap:7px}
+ button,select{font-size:14px;padding:8px}
+ figcaption{padding:5px 0}
+ #strip button{width:82px;height:51px}
+ #pos{min-width:64px}
+ footer{font-size:13px}
+}
+</style>
+<main>
+<header><div><small>DRAWDRAGON</small><h1>Голова и шея</h1></div>
+<select id="series" aria-label="Серия"></select></header>
+<nav>
+<div class="row"><button id="both" aria-pressed="true">Рядом</button><button id="single" aria-pressed="false">Крупно</button></div>
+<strong id="name"></strong>
+<div class="row"><button class="arrow" id="prev" aria-label="Назад">←</button><span id="pos"></span><button class="arrow" id="next" aria-label="Вперёд">→</button></div>
+</nav>
+<div id="pair">
+<figure id="left"><figcaption>Было · 0.6.0</figcaption><img id="old" alt="Предыдущий рисунок"></figure>
+<figure id="right"><figcaption id="caption">Стало · 0.6.1</figcaption><img id="fresh" alt="Исправленный рисунок" draggable="false"></figure>
+</div>
+<footer><span>Удерживай новый фрагмент или пробел для сравнения с прежним.</span><span id="size"></span></footer>
+<div id="strip"></div>
+<p id="info"></p>
+</main>
+<script>
+const data=/*DATA*/;
+const id=s=>document.getElementById(s);
+const groups={trial:'Серия из 37',fresh:'Серия из 42',unseen:'Серия из 47',coco:'COCO128',pics:'Первые 32',controls:'Контроль'};
+const label=r=>groups[r.group]+' · № '+r.index;
+const lists=[['Все сравнения',data],...Object.entries(groups).map(([k,title])=>[title,data.filter(row=>row.group===k)])].filter(([,rows])=>rows.length);
+let visible=data,index=0,held=false;
+function compare(value){
+ held=value;
+ id('fresh').src=visible[index][value?'before':'after'];
+ id('caption').textContent=value?'Было · 0.6.0':'Стало · 0.6.1';
+}
+function show(i){
+ index=(i+visible.length)%visible.length;
+ const r=visible[index], [x,y,a,b]=r.bounds;
+ id('old').src=r.before;
+ compare(false);
+ id('name').textContent=label(r)+(r.moved?' · Другая поза, полный кадр':'');
+ id('pos').textContent=(index+1)+' / '+visible.length;
+ id('size').textContent=(a-x)+' × '+(b-y)+' пикселей';
+ const strip=id('strip');
+ for (const [j,btn] of [...strip.children].entries())btn.setAttribute('aria-pressed',j===index);
+ const sel=strip.children[index];
+ strip.scrollLeft=sel.offsetLeft-strip.offsetLeft-(strip.clientWidth-sel.offsetWidth)/2;
+}
+function change(){
+ visible=lists[+id('series').value][1];
+ id('strip').replaceChildren();
+ visible.forEach((row,i)=>{
+  const btn=document.createElement('button'),pic=new Image();
+  btn.title=label(row);btn.setAttribute('aria-label',btn.title);
+  pic.loading='lazy';pic.src=row.after;pic.alt='';
+  btn.append(pic);btn.onclick=()=>show(i);id('strip').append(btn);
+ });
+ show(0);
+}
+function enlarge(value){
+ id('pair').classList.toggle('single',value);
+ id('both').setAttribute('aria-pressed',!value);
+ id('single').setAttribute('aria-pressed',value);
+}
+id('right').onpointerdown=e=>{if(e.button===0){id('right').setPointerCapture(e.pointerId);compare(true)}};
+for(const event of ['pointerup','lostpointercapture','pointercancel'])id('right').addEventListener(event,()=>{if(held)compare(false)});
+id('right').oncontextmenu=e=>e.preventDefault();
+id('both').onclick=()=>enlarge(false);
+id('single').onclick=()=>enlarge(true);
+id('prev').onclick=()=>show(index-1);
+id('next').onclick=()=>show(index+1);
+document.onkeydown=e=>{
+ if (e.target.tagName==='SELECT')return;
+ if (e.key==='ArrowRight')show(index+1);
+ if (e.key==='ArrowLeft')show(index-1);
+ if (e.code==='Space'&&e.target.tagName!=='BUTTON'){e.preventDefault();if(!held)compare(true)}
+};
+document.onkeyup=e=>{if(e.code==='Space'&&held)compare(false)};
+window.onblur=()=>{if(held)compare(false)};
+lists.forEach(([title,rows],i)=>id('series').add(new Option(title+' · '+rows.length,String(i))));
+id('series').onchange=change;
+id('info').textContent='Здесь собраны все вытянутые позы с рисунком в обеих версиях. Для каждой пары показан один и тот же участок двух PNG из приложения. Границы фрагмента вычислены по положению головы и плеча.';
+change();
+</script>
+</html>

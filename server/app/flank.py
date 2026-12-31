@@ -229,12 +229,13 @@ class Graphite:
             "M" + " ".join(xy(q) for q in points) + "Z", 0.25, a, self.light if light else self.dark, True
         )
 
-    def ridge(self):
+    def ridge(self, stop=None):
         p = self.body
-        # The photograph supplies both the skyline and the distant edge.
-        for f, span in ((0, range(p.tail, p.snout + 1)), (1, range(p.hip, p.snout + 1))):
+        # A separate throat study supplies the contour beyond the shoulder.
+        end = p.snout if stop is None else stop
+        for f, span in ((0, range(p.tail, end + 1)), (1, range(p.hip, end + 1))):
             self.draw.trace([p(j, f) for j in span], 1.22, 0.56)
-        for i in range(p.tail, p.snout - 5, 4):
+        for i in range(p.tail, end - 5, 4):
             q = p(i)
             r = p(i + 4)
             self.line(q, p(i + 2), r, w=0.97, a=0.6)

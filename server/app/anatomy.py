@@ -36,7 +36,10 @@ def support(scene, p, back, belly, index, rear, far, pose, avoid):
     up = pose == "climb" and far
     sign = -1 if up else 1
     edge = p.upper if up else p.lower
-    socket = index + (5 if far else -3)
+    # In a side view the far foreleg recedes behind the near shoulder.
+    # A forward offset made a small detached claw appear under the throat.
+    tucked = far and not rear and not up
+    socket = index - 9 if tucked else index + (5 if far else -3)
     depth = belly[socket] - back[socket]
     flex = (0.67 if far else 0.395) if not up else 0.48
     if pose == "rest":
@@ -53,6 +56,8 @@ def support(scene, p, back, belly, index, rear, far, pose, avoid):
         stride = preferred * (0.42 if up else 0.12)
     start = max(2, socket - 8)
     stop = min(p.snout - 9, socket + 21)
+    if tucked:
+        stop = min(stop, p.shoulder)
     ks = np.arange(start, stop)
     offsets = (ks - socket) * step
     height = (edge[ks] - root_height) * sign

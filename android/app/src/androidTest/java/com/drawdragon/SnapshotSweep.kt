@@ -38,15 +38,16 @@ class SnapshotSweep : Instrumentation() {
 
         var failures = 0
         File(output, "report.tsv").bufferedWriter().use { report ->
-            report.appendLine("source\tstatus\tms\tsubject\tfamily\tpose\tcandidates\treveal")
+            report.appendLine("source\tstatus\tms\tsubject\tfamily\tpose\tcandidates\treveal\tprofile\tneck")
             inputs.forEachIndexed { index, photo ->
                 val start = SystemClock.elapsedRealtime()
-                var details = "\t\t\t\t"
+                var details = "\t\t\t\t\t\t"
                 val status = try {
                     val result = runBlocking {
                         DragonFinder.find(context, Uri.fromFile(photo), 0) { svg ->
                             val header = svg.substringBefore('>')
-                            details = listOf("subject", "family", "pose", "candidates", "reveal").joinToString("\t") {
+                            val fields = listOf("subject", "family", "pose", "candidates", "reveal", "profile", "neck")
+                            details = fields.joinToString("\t") {
                                 header.substringAfter("data-$it=\"", "").substringBefore('"')
                             }
                         }
