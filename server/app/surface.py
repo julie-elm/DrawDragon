@@ -6,10 +6,11 @@ import cv2
 import numpy as np
 
 from .articulation import NoSilhouette
-from .flank import Flank, profile, same_surface, sketch
-from .pencil import accepted
+from .flank import Flank, profile, same_surface
+from .graphite import on_coil, on_flank
 from .poses import _sources
-from .spiral import Coil, asleep, fit_coil
+from .silhouette import seam
+from .spiral import Coil, fit_coil
 from .subjects import Subject, analyze
 
 
@@ -19,14 +20,15 @@ class Candidate:
     pose: str
     score: float
     support: int
+    alternate: bool = False
 
     def render(self, scene):
         p = self.form
         if isinstance(p, Coil):
-            drawing = asleep(scene, p, self.pose == "awake")
+            drawing = on_coil(scene, p, self.pose == "awake")
         else:
-            drawing = sketch(scene, p, self.pose, adaptive=True)
-        if not accepted(drawing, scene.faces):
+            drawing = on_flank(scene, p, self.pose, self.alternate)
+        if drawing is None:
             return None
         family = "membrane" if self.pose in ("mantle", "climb") else "feather"
         for key, value in (
@@ -75,6 +77,95 @@ def continuous_parts(subject, size):
         yield Subject(take(top), take(bottom), subject.quality - 0.045, subject.kind)
 
 
+def open_contours(scene, lab):
+    """Find a continuous section of an interrupted ridge, riverbank or long edge."""
+    h, w = scene.gray.shape
+    scale = min(1.0, 300 / max(w, h))
+    image = cv2.resize(lab, None, fx=scale, fy=scale, interpolation=cv2.INTER_AREA).astype(np.float32)
+    image = cv2.GaussianBlur(image, (0, 0), 1.25)
+    height, width = image.shape[:2]
+    dy, dx = np.gradient(image, axis=(0, 1))
+    # Use colour changes in addition to brightness. Parallel edges that are
+    # interrupted by a person must not join across them.
+    vertical = np.linalg.norm(dy, axis=2)
+    strength = np.hypot(vertical, np.linalg.norm(dx, axis=2))
+    evidence = vertical / (strength + 1) * np.log1p(strength / 2)
+    first, quality = seam(evidence)
+    if quality < 0.31:
+        return
+    row = np.arange(height)[:, None]
+    target = min(0.119 * width, 0.2 * height)
+    candidates = []
+    for direction in (1, -1):
+        gap = (row - first) * direction
+        penalty = 0.49 * abs(gap / target - 1) + 12 * (gap < 0.27 * target)
+        second, cost = seam(evidence - penalty)
+        if cost < 0.19:
+            continue
+        top = np.minimum(first, second)
+        bottom = np.maximum(first, second)
+        x = np.arange(width)
+        dy1 = dy[top, x, 0]
+        dy2 = dy[bottom, x, 0]
+        # Score subintervals before fitting; exclude areas containing a face or a discontinuity.
+        avg = (image[top, x] + image[bottom, x]) * 0.5
+        inside = image[((top + bottom) // 2), x]
+        occluded = cv2.resize(scene.faces, (width, height), interpolation=cv2.INTER_NEAREST)
+        region = (row >= top - 3) & (row <= bottom + 3)
+        blocked = (region & (occluded > 0)).any(axis=0)
+        foreground = cv2.resize(scene.foreground, (width, height), interpolation=cv2.INTER_AREA)
+        depth_signal = (foreground * region).sum(axis=0) / region.sum(axis=0)
+        for frac in (0.96, 0.735, 0.51):
+            span = int(frac * width)
+            if span < 0.37 * max(width, height):
+                continue
+            for lo in np.linspace(0, width - span, round(10 * (1 - frac)) + 2, dtype=int):
+                cut = slice(lo, lo + span)
+                if blocked[cut].any() or top[cut].min() < 4 or bottom[cut].max() >= height - 3:
+                    continue
+                # Reject a foreground figure that separates two pieces of the same background.
+                local = depth_signal[cut]
+                if local.max() - np.median(local) > 0.40:
+                    continue
+                depth = (bottom - top)[cut]
+                if not 0.074 < np.median(depth) / span < 0.255:
+                    continue
+                palette = inside[cut].std(axis=0)
+                if palette[0] > 40 or np.max(palette[1:]) > 21:
+                    continue
+                strong = min(
+                    np.mean(evidence[top[cut], x[cut]] > 0.40),
+                    np.mean(evidence[bottom[cut], x[cut]] > 0.30),
+                )
+
+                def polarity(line, cut=cut):
+                    section = line[cut]
+                    return abs(section.sum()) / (abs(section).sum() + 1.0)
+
+                alignment = (polarity(dy1) + polarity(dy2)) / 2
+                if strong < 0.44 or alignment < 0.34:
+                    continue
+                separation = np.mean(abs(inside[cut, 0] - avg[cut, 0]))
+                rank = (
+                    0.34
+                    + 0.29 * strong
+                    + 0.26 * alignment
+                    + 0.14 * frac
+                    - 0.002 * palette[0]
+                    + min(separation * 0.002, 0.07)
+                )
+                if rank < 0.77:
+                    continue
+                coords = np.linspace(lo, lo + span - 1, 101)
+
+                def project(rows, coords=coords, x=x):
+                    line = cv2.GaussianBlur(rows.astype(float)[:, None], (1, 0), 1.65).ravel()
+                    return np.column_stack((coords, np.interp(coords, x, line))) / scale
+
+                candidates.append(Subject(project(top), project(bottom), float(rank), "bank"))
+    yield from sorted(candidates, key=lambda s: s.quality, reverse=True)[:6]
+
+
 def options(scene, rgb):
     if min(scene.gray.shape) < 80 or scene.gray.std() < 5:
         return []
@@ -102,12 +193,30 @@ def options(scene, rgb):
             if len(results) > start:
                 break
 
+    if not results:
+        for i, subject in enumerate(open_contours(scene, lab)):
+            for flip in (False, True):
+                form = profile(scene, subject, flip, extended=True)
+                if form is not None and same_surface(form, lab):
+                    results.append(Candidate(form, behavior(form), form.score, i))
+            if len(results) >= 5:
+                break
     results.sort(key=lambda c: c.score, reverse=True)
     # First try another object, then the opposite direction on the same one.
     seen = set()
     ordered = []
     later = []
     for c in results:
+        if c.form.kind == "bank":
+            # Overlapping windows often recover the same nose and shoulder.
+            # Keep the strongest instance so another tap changes the composition.
+            p = c.form
+            if any(
+                np.linalg.norm(p(p.snout) - other.form(other.form.snout)) < p.length * 0.11
+                and np.linalg.norm(p(p.shoulder) - other.form(other.form.shoulder)) < p.length * 0.16
+                for other in ordered + later
+            ):
+                continue
         if c.support in seen:
             later.append(c)
         else:
@@ -122,13 +231,13 @@ def options(scene, rgb):
         else:
             new = "mantle" if best.pose == "folded" else "folded"
             ordered.append(replace(best, pose=new))
+            ordered.append(replace(best, alternate=True))
     return ordered
 
 
 def discover(scene, rgb, variant=0):
     proposals = options(scene, rgb)
     fits = []
-    variant = variant % max(1, len(proposals))
     for proposal in proposals:
         drawing = proposal.render(scene)
         if drawing is None:

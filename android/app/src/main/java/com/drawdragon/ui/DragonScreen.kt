@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -35,6 +36,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontFamily
@@ -49,6 +54,8 @@ import com.drawdragon.data.DragonFinder
 import com.drawdragon.data.ResultStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.coroutineScope
 import java.io.File
 
 @Composable
@@ -65,6 +72,22 @@ fun DragonScreen() {
     var showCamera by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
+
+    var zoom by remember(resultFile) { mutableStateOf(1f) }
+    var displacement by remember(resultFile) { mutableStateOf(Offset.Zero) }
+
+    fun zoomAt(view: IntSize, pivot: Offset, pan: Offset, target: Float) {
+        val scale = target.coerceIn(1f, 4f)
+        val center = Offset(view.width / 2f, view.height / 2f)
+        val anchor = pivot - center
+        val shifted = anchor + (displacement - anchor) * (scale / zoom) + pan
+        val limit = center * (scale - 1f)
+        displacement = Offset(
+            shifted.x.coerceIn(-limit.x, limit.x),
+            shifted.y.coerceIn(-limit.y, limit.y),
+        )
+        zoom = scale
+    }
 
     fun useImage(uri: Uri) {
         originalUri = uri
@@ -182,7 +205,7 @@ fun DragonScreen() {
             text = when {
                 resultFile != null && held -> "Оригинал"
                 resultFile != null && classic -> "Свободный рисунок · удерживай для сравнения"
-                resultFile != null -> "По контуру · удерживай фото для сравнения"
+                resultFile != null -> "Удерживай для сравнения · два касания для зума"
                 else -> "Где-то здесь спрятался дракон"
             },
             fontSize = 14.sp,
@@ -194,14 +217,38 @@ fun DragonScreen() {
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
             Box(
-                modifier = Modifier.fillMaxSize().pointerInput(resultFile) {
-                    if (resultFile != null) {
-                        detectTapGestures(onPress = {
-                            held = true
-                            try { tryAwaitRelease() } finally { held = false }
-                        })
+                modifier = Modifier.fillMaxSize().clipToBounds()
+                    .pointerInput(resultFile) {
+                        if (resultFile != null) {
+                            detectTransformGestures { pivot, pan, factor, _ ->
+                                held = false
+                                zoomAt(size, pivot, pan, zoom * factor)
+                            }
+                        }
                     }
-                },
+                    .pointerInput(resultFile) {
+                        if (resultFile != null) {
+                            detectTapGestures(
+                                onDoubleTap = { pivot ->
+                                    zoomAt(size, pivot, Offset.Zero, if (zoom > 1f) 1f else 2.5f)
+                                },
+                                onPress = {
+                                    coroutineScope {
+                                        val timer = launch {
+                                            delay(160)
+                                            held = true
+                                        }
+                                        try {
+                                            tryAwaitRelease()
+                                        } finally {
+                                            timer.cancel()
+                                            held = false
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                    },
                 contentAlignment = Alignment.Center,
             ) {
                 if (originalUri == null) {
@@ -211,20 +258,30 @@ fun DragonScreen() {
                         modifier = Modifier.padding(24.dp),
                     )
                 } else {
-                    AsyncImage(
-                        model = originalUri,
-                        contentDescription = "Исходная фотография",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
-                    )
-                    resultFile?.let {
+                    // One transform keeps the original and the stroke layer registered.
+                    Box(
+                        Modifier.fillMaxSize().graphicsLayer {
+                            scaleX = zoom
+                            scaleY = zoom
+                            translationX = displacement.x
+                            translationY = displacement.y
+                        },
+                    ) {
                         AsyncImage(
-                            model = it,
-                            contentDescription = "Дракон",
-                            alpha = if (held) 0f else strength,
+                            model = originalUri,
+                            contentDescription = "Исходная фотография",
                             contentScale = ContentScale.Fit,
                             modifier = Modifier.fillMaxSize(),
                         )
+                        resultFile?.let {
+                            AsyncImage(
+                                model = it,
+                                contentDescription = "Дракон",
+                                alpha = if (held) 0f else strength,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier.fillMaxSize(),
+                            )
+                        }
                     }
                 }
                 if (busy) {

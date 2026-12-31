@@ -9,9 +9,11 @@ import numpy as np
 from PIL import Image
 
 from server.app.articulation import NoSilhouette
+from server.app.automatic import compose
 from server.app.contours import raster
+from server.app.graphite import Pigment, plate
 from server.app.subjects import analyze
-from server.app.surface import discover
+from server.app.surface import discover, open_contours
 
 
 def scene_from_file(name):
@@ -48,3 +50,42 @@ class SurfaceChecks(unittest.TestCase):
         scene.faces.fill(255)
         with self.assertRaises(NoSilhouette):
             discover(scene, rgb)
+
+    def test_graphite_only_changes_strokes(self):
+        scene, rgb = scene_from_file("03_mountain.jpg")
+        layer = discover(scene, rgb)
+        again = discover(scene, rgb)
+        self.assertEqual(ET.tostring(layer.root), ET.tostring(again.root))
+        pigment = layer.ink.find("image")
+        self.assertTrue(
+            pigment.get("{http://www.w3.org/1999/xlink}href").startswith("data:image/png;base64,")
+        )
+        alpha = np.asarray(raster(layer.root))[:, :, 3]
+        changed = np.any(np.asarray(compose(Image.fromarray(rgb), layer.root)) != rgb, axis=2)
+        self.assertFalse(changed[alpha == 0].any())
+        self.assertGreater(changed.sum(), 1000)
+        self.assertLess(changed.mean(), 0.22)
+
+    def test_studies_have_independent_transparent_margins(self):
+        for sheet, count in (("heads", 6), ("limbs", 8)):
+            for idx in range(count):
+                density = plate(sheet, idx)
+                self.assertGreater(np.mean(density == 0), 0.35)
+                self.assertGreater(density.max(), 100)
+
+    def test_off_frame_foot_rejected(self):
+        scene, _ = scene_from_file("02_coffee.jpg")
+        ink = Pigment(scene)
+        ink.stamp(
+            "limbs", 5, np.array([-55.0, 20.0]), np.array([1.0, 0.0]), np.array([0.0, 1.0]), 90.0, 64.0, 1.9
+        )
+        self.assertTrue(ink.rejected)
+
+    def test_bank_does_not_span_foreground_figure(self):
+        rgb = np.full((220, 460, 3), 195, np.uint8)
+        rgb[92:142] = 50
+        scene = analyze(rgb)
+        scene.foreground[:] = 0
+        scene.foreground[:, 210:251] = 1
+        for s in open_contours(scene, cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB)):
+            self.assertFalse(s.top[0, 0] < 210 and s.top[-1, 0] > 250)

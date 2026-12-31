@@ -1,4 +1,4 @@
-"""Assemble the contour gallery from actual Android PNGs and a previous desktop run."""
+"""Assemble the contour gallery from actual Android PNGs and a previous desktop or Android run."""
 
 import argparse
 import base64
@@ -16,18 +16,27 @@ def image(path):
     return "data:image/" + kind + ";base64," + base64.b64encode(path.read_bytes()).decode()
 
 
-def assemble(inputs, baseline, credits, destination):
+def assemble(inputs, baseline, credits, destination, previous=(), version="0.5"):
     rows = []
     known = set()
     prev = {}
     if baseline:
         info = json.loads((baseline / "results.json").read_text(encoding="utf-8"))
         prev = {entry["sha256"]: entry for entry in info}
+    if previous:
+        if baseline or len(previous) != len(inputs):
+            raise ValueError(
+                "Provide one previous Android directory per input pair and no desktop baseline"
+            )
+        reports = Path(__file__).parents[1] / "outputs" / "validation_v4"
+        for path in ("comparison.json", "fresh.json"):
+            for record in json.loads((reports / path).read_text(encoding="utf-8")):
+                prev[record["sha256"]] = record
     sources = {}
     for manifest in credits:
         for record in json.loads(manifest.read_text(encoding="utf-8")):
             sources[record["sha256"]] = record
-    for folder, device in inputs:
+    for pair, (folder, device) in enumerate(inputs):
         with (device / "report.tsv").open(encoding="utf-8") as file:
             table = list(csv.DictReader(file, delimiter="\t"))
         files = sorted(p for p in folder.iterdir() if p.suffix.lower() in (".jpeg", ".jpg", ".png"))
@@ -35,14 +44,16 @@ def assemble(inputs, baseline, credits, destination):
             raise ValueError(f"Android inputs disagree with {folder.name}")
         for i, (path, row) in enumerate(zip(files, table), 1):
             sha = hashlib.sha256(path.read_bytes()).hexdigest()
-            if sha in known or (baseline and sha not in prev):
+            if sha in known or ((baseline or previous) and sha not in prev):
                 raise ValueError(f"Duplicate or mismatched file {path}")
             known.add(sha)
-            row.update(series=folder.name, index=i, name=path.name, sha256=sha, ms=int(row["ms"]))
+            row.update(
+                version=version, series=folder.name, index=i, name=path.name, sha256=sha, ms=int(row["ms"])
+            )
             if sha in sources:
                 entry = sources[sha]
                 row.update(author=entry["author"], url=entry["url"])
-            elif folder.name in ("fresh", "picsum-input"):
+            elif folder.name in ("fresh", "picsum-input", "unseen"):
                 raise ValueError(f"Missing source for {path}")
             if row["status"] == "drawn":
                 output = device / (path.name + ".png")
@@ -56,6 +67,12 @@ def assemble(inputs, baseline, credits, destination):
                 row["previous"] = prior["status"]
                 if prior["status"] == "found":
                     row["prior"] = image(baseline / prior["series"] / (Path(prior["name"]).stem + ".svg"))
+            if previous:
+                prior = prev[sha]
+                row["previous"] = prior["status"]
+                row["comparison"] = "0.4"
+                if prior["status"] == "drawn":
+                    row["prior"] = image(previous[pair] / (prior["source"] + ".png"))
             row["original"] = image(path)
             rows.append(row)
     summary = [{k: v for k, v in row.items() if k not in ("prior", "drawing", "original")} for row in rows]
@@ -75,8 +92,16 @@ if __name__ == "__main__":
     parser.add_argument(
         "--pair", nargs=2, type=Path, action="append", required=True, metavar=("INPUT", "ANDROID")
     )
+    parser.add_argument(
+        "--previous",
+        type=Path,
+        action="append",
+        default=[],
+        help="Android 0.4 results for each --pair, in the same order",
+    )
+    parser.add_argument("--version", default="0.5")
     parser.add_argument("--baseline", type=Path)
     parser.add_argument("--credits", type=Path, action="append", default=[])
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
-    assemble(args.pair, args.baseline, args.credits, args.output)
+    assemble(args.pair, args.baseline, args.credits, args.output, args.previous, args.version)
