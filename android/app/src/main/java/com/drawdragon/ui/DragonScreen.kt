@@ -2,7 +2,6 @@ package com.drawdragon.ui
 
 import android.Manifest
 import android.content.Intent
-import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -13,6 +12,10 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -58,7 +61,6 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil3.compose.AsyncImage
-import com.drawdragon.data.DragonFinder
 import com.drawdragon.data.ResultStore
 import java.io.File
 import kotlin.math.roundToInt
@@ -66,17 +68,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-
-private data class Reveal(val x: Float, val y: Float, val radius: Float, val width: Float, val height: Float) {
-    companion object {
-        fun fromSvg(svg: String): Reveal? {
-            val fields = svg.substringBefore('>').substringAfter("data-reveal=\"", "")
-                .substringBefore('"').split(' ').mapNotNull { it.toFloatOrNull() }
-            if (fields.size != 5 || !fields.all { it.isFinite() } || fields.drop(2).any { it <= 0f }) return null
-            return Reveal(fields[0], fields[1], fields[2], fields[3], fields[4])
-        }
-    }
-}
 
 @Composable
 private fun ResultImage(file: File, reveal: Reveal?, replay: Int, opacity: Float) {
@@ -122,21 +113,15 @@ private fun ResultImage(file: File, reveal: Reveal?, replay: Int, opacity: Float
 }
 
 @Composable
-fun DragonScreen() {
+internal fun DragonScreen(session: DragonSession) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    var originalUri by remember { mutableStateOf<Uri?>(null) }
-    var resultFile by remember { mutableStateOf<File?>(null) }
-    var variant by remember { mutableStateOf(0) }
-    var held by remember { mutableStateOf(false) }
-    var reveal by remember { mutableStateOf<Reveal?>(null) }
+    val originalUri = session.originalUri
+    val resultFile = session.resultFile
+    var held by remember(resultFile) { mutableStateOf(false) }
     var replay by remember(resultFile) { mutableStateOf(0) }
-    var strength by remember { mutableStateOf(1f) }
-    var missed by remember { mutableStateOf(false) }
-    var classic by remember { mutableStateOf(false) }
-    var showCamera by remember { mutableStateOf(false) }
-    var busy by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf<String?>(null) }
+    var exporting by remember { mutableStateOf(false) }
+    val busy = session.searching || exporting
 
     var zoom by remember(resultFile) { mutableStateOf(1f) }
     var displacement by remember(resultFile) { mutableStateOf(Offset.Zero) }
@@ -154,81 +139,36 @@ fun DragonScreen() {
         zoom = scale
     }
 
-    fun useImage(uri: Uri) {
-        originalUri = uri
-        resultFile = null
-        variant = 0
-        held = false
-        strength = 1f
-        missed = false
-        classic = false
-        message = null
-    }
-
     val galleryLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.PickVisualMedia(),
     ) { uri ->
-        uri?.let(::useImage)
+        uri?.let(session::useImage)
     }
     val cameraPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission(),
     ) { granted ->
-        if (granted) showCamera = true else message = "Без разрешения камера недоступна"
+        if (granted) session.showCamera = true else session.message = "Без разрешения камера недоступна"
     }
 
-    if (showCamera) {
+    if (session.showCamera) {
         CameraScreen(
-            onClose = { showCamera = false },
+            onClose = { session.showCamera = false },
             onCaptured = { uri ->
-                useImage(uri)
-                showCamera = false
+                session.useImage(uri)
+                session.showCamera = false
             },
         )
         return
-    }
-
-    fun search(useClassic: Boolean) {
-        val source = originalUri ?: return
-        scope.launch {
-            busy = true
-            message = null
-            val attempt = if (classic == useClassic) variant else 0
-            try {
-                var nextReveal: Reveal? = null
-                val generated = DragonFinder.find(context, source, attempt, classic = useClassic) {
-                    nextReveal = Reveal.fromSvg(it)
-                }
-                if (generated == null) {
-                    missed = true
-                    message = if (useClassic) "Попробуй другой ракурс или подойди ближе."
-                        else "Связного контура не нашлось. Можно попробовать свободный рисунок."
-                } else {
-                    missed = false
-                    reveal = nextReveal
-                    resultFile = generated
-                    variant = attempt + 1
-                    classic = useClassic
-                    held = false
-                    if (strength == 0f) strength = 1f
-                }
-            } catch (error: CancellationException) {
-                throw error
-            } catch (error: Exception) {
-                message = "Не удалось обработать снимок. Попробуй выбрать другое фото."
-            } finally {
-                busy = false
-            }
-        }
     }
 
     fun export(share: Boolean) {
         val source = originalUri ?: return
         val rendered = resultFile ?: return
         scope.launch {
-            busy = true
-            message = null
+            exporting = true
+            session.message = null
             try {
-                val file = ResultStore.withStrength(context, source, rendered, strength)
+                val file = ResultStore.withStrength(context, source, rendered, session.strength)
                 if (share) {
                     context.startActivity(
                         Intent.createChooser(ResultStore.shareIntent(context, file), "Отправить дракона"),
@@ -236,7 +176,7 @@ fun DragonScreen() {
                 } else {
                     try {
                         ResultStore.saveToGallery(context, file)
-                        message = "Сохранено в Pictures/DrawDragon"
+                        session.message = "Сохранено в Pictures/DrawDragon"
                     } finally {
                         if (file != rendered) file.delete()
                     }
@@ -244,20 +184,14 @@ fun DragonScreen() {
             } catch (error: CancellationException) {
                 throw error
             } catch (error: Exception) {
-                message = "Не удалось подготовить изображение."
+                session.message = "Не удалось подготовить изображение."
             } finally {
-                busy = false
+                exporting = false
             }
         }
     }
 
-    Column(
-        modifier = Modifier.fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .safeDrawingPadding()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
+    val heading: @Composable () -> Unit = {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth(),
@@ -265,23 +199,25 @@ fun DragonScreen() {
         ) {
             Text("DrawDragon", fontFamily = FontFamily.Serif, fontSize = 29.sp, fontWeight = FontWeight.Bold)
             if (resultFile != null) {
-                TextButton(enabled = !busy, onClick = { search(!classic) }) {
-                    Text(if (classic) "По контуру" else "Свободный рисунок")
+                TextButton(enabled = !busy, onClick = { session.search(!session.classic) }) {
+                    Text(if (session.classic) "По контуру" else "Свободный рисунок")
                 }
             }
         }
         Text(
             text = when {
                 resultFile != null && held -> "Оригинал"
-                resultFile != null && classic -> "Свободный рисунок · удерживай для сравнения"
+                resultFile != null && session.classic -> "Свободный рисунок · удерживай для сравнения"
                 resultFile != null -> "Коснись для повтора · удерживай для сравнения"
                 else -> "Где-то здесь спрятался дракон"
             },
             fontSize = 14.sp,
             color = MaterialTheme.colorScheme.secondary,
         )
+    }
+    val preview: @Composable (Modifier) -> Unit = { bounds ->
         Card(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = bounds,
             shape = RoundedCornerShape(20.dp),
             colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
         ) {
@@ -299,7 +235,7 @@ fun DragonScreen() {
                         if (resultFile != null) {
                             var comparing = false
                             detectTapGestures(
-                                onTap = { if (!comparing && reveal != null) replay += 1 },
+                                onTap = { if (!comparing && session.reveal != null) replay += 1 },
                                 onDoubleTap = { pivot ->
                                     zoomAt(size, pivot, Offset.Zero, if (zoom > 1f) 1f else 2.5f)
                                 },
@@ -347,7 +283,7 @@ fun DragonScreen() {
                             modifier = Modifier.fillMaxSize(),
                         )
                         resultFile?.let {
-                            ResultImage(it, reveal, replay, if (held) 0f else strength)
+                            ResultImage(it, session.reveal, replay, if (held) 0f else session.strength)
                         }
                     }
                 }
@@ -356,6 +292,8 @@ fun DragonScreen() {
                 }
             }
         }
+    }
+    val actions: @Composable () -> Unit = {
         if (resultFile != null) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
@@ -363,18 +301,18 @@ fun DragonScreen() {
             ) {
                 Text("Штрихи")
                 Slider(
-                    value = strength,
+                    value = session.strength,
                     enabled = !busy,
                     onValueChange = {
-                        strength = it
-                        message = null
+                        session.strength = it
+                        session.message = null
                     },
                     modifier = Modifier.weight(1f),
                 )
-                Text("${(100 * strength).roundToInt()}%")
+                Text("${(100 * session.strength).roundToInt()}%")
             }
         }
-        message?.let {
+        session.message?.let {
             Text(
                 text = it,
                 fontSize = 14.sp,
@@ -387,12 +325,12 @@ fun DragonScreen() {
             Button(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(50.dp),
-                onClick = { search(if (missed && resultFile == null) true else classic) },
+                onClick = { session.search(if (session.missed && resultFile == null) true else session.classic) },
             ) {
                 Text(
                     when {
                         busy -> "Обрабатываем снимок…"
-                        missed && resultFile == null -> "Попробовать свободный рисунок"
+                        session.missed && resultFile == null -> "Попробовать свободный рисунок"
                         resultFile != null -> "Найти другого дракона"
                         else -> "Найти дракончика"
                     },
@@ -401,9 +339,9 @@ fun DragonScreen() {
         }
         if (resultFile != null) {
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                OutlinedButton(enabled = !busy && strength > 0f, modifier = Modifier.weight(1f),
+                OutlinedButton(enabled = !busy && session.strength > 0f, modifier = Modifier.weight(1f),
                     onClick = { export(false) }) { Text("Сохранить") }
-                OutlinedButton(enabled = !busy && strength > 0f, modifier = Modifier.weight(1f),
+                OutlinedButton(enabled = !busy && session.strength > 0f, modifier = Modifier.weight(1f),
                     onClick = { export(true) }) { Text("Поделиться") }
             }
         }
@@ -420,6 +358,33 @@ fun DragonScreen() {
                 },
                 modifier = Modifier.weight(1f),
             ) { Text("Галерея") }
+        }
+    }
+
+    BoxWithConstraints(
+        modifier = Modifier.fillMaxSize()
+            .background(MaterialTheme.colorScheme.background)
+            .safeDrawingPadding()
+            .padding(horizontal = 16.dp, vertical = 10.dp),
+    ) {
+        if (maxWidth > maxHeight && maxWidth >= 540.dp) {
+            val panelWidth = minOf(360.dp, maxWidth * 0.48f)
+            Row(Modifier.fillMaxSize(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                preview(Modifier.weight(1f).fillMaxSize())
+                Column(
+                    Modifier.width(panelWidth).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    heading()
+                    actions()
+                }
+            }
+        } else {
+            Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                heading()
+                preview(Modifier.fillMaxWidth().weight(1f))
+                actions()
+            }
         }
     }
 }
