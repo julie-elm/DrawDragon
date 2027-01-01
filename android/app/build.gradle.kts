@@ -13,8 +13,8 @@ android {
         applicationId = "com.drawdragon"
         minSdk = 29
         targetSdk = 35
-        versionCode = 9
-        versionName = "0.6.3"
+        versionCode = 10
+        versionName = "0.6.4"
         testInstrumentationRunner = "com.drawdragon.SnapshotSweep"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")

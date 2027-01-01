@@ -35,6 +35,8 @@ internal class DragonSession(application: Application) : AndroidViewModel(applic
         private set
     var missed by mutableStateOf(false)
         private set
+    var exhausted by mutableStateOf(false)
+        private set
     var searching by mutableStateOf(false)
         private set
     var strength by mutableStateOf(1f)
@@ -49,13 +51,14 @@ internal class DragonSession(application: Application) : AndroidViewModel(applic
         reveal = null
         strength = 1f
         missed = false
+        exhausted = false
         classic = false
         message = null
     }
 
     fun search(useClassic: Boolean) {
         val source = originalUri ?: return
-        if (searching) return
+        if (searching || exhausted) return
         viewModelScope.launch {
             searching = true
             message = null
@@ -67,8 +70,12 @@ internal class DragonSession(application: Application) : AndroidViewModel(applic
                 }
                 if (generated == null) {
                     missed = true
-                    message = if (useClassic) "Попробуй другой ракурс или подойди ближе."
-                        else "Связного контура не нашлось. Можно попробовать свободный рисунок."
+                    exhausted = useClassic && resultFile == null
+                    message = when {
+                        exhausted -> "Оба режима не нашли дракона. Выбери другое фото или подойди ближе."
+                        resultFile != null -> "В другом режиме дракона найти не удалось."
+                        else -> "Связного контура не нашлось. Можно попробовать свободный рисунок."
+                    }
                 } else {
                     missed = false
                     reveal = nextReveal

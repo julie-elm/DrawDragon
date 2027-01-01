@@ -321,7 +321,7 @@ internal fun DragonScreen(session: DragonSession) {
                 modifier = Modifier.fillMaxWidth(),
             )
         }
-        if (originalUri != null) {
+        if (originalUri != null && !session.exhausted) {
             Button(
                 enabled = !busy,
                 modifier = Modifier.fillMaxWidth().height(50.dp),

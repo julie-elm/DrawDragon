@@ -12,7 +12,7 @@ from .graphite import on_coil, on_flank
 from .poses import _sources
 from .silhouette import seam
 from .spiral import Coil, fit_coil
-from .subjects import Subject, analyze
+from .subjects import Scene, Subject, analyze
 
 
 @dataclass
@@ -200,6 +200,44 @@ def rank_pose(scene, candidate):
     candidate.score += rig.score + 0.12 * contrast - 0.23 * clutter - 0.24 * balance
 
 
+def _banks(scene, lab, offset=(0, 0), support=0):
+    results = []
+    for i, subject in enumerate(open_contours(scene, lab)):
+        for flip in (False, True):
+            form = profile(scene, subject, flip, extended=True)
+            if form is None or not same_surface(form, lab):
+                continue
+            # Only the origin is in image coordinates. The spine and joints
+            # are measured relative to it and must not be scaled or clipped.
+            if offset != (0, 0):
+                form = replace(form, origin=form.origin + offset)
+            results.append(Candidate(form, behavior(form), form.score, support + i))
+        if len(results) >= 5:
+            break
+    return results
+
+
+def _local_banks(scene, lab):
+    """Try interrupted edges on overlapping windows, without repeating either neural network."""
+    h, w = scene.gray.shape
+    height, width = int(h * 0.8), int(w * 0.8)
+    if min(height, width) < 80:
+        return []
+    results = []
+    support = 0
+    for y in (h - height, 0):
+        for x in (0, w - width):
+            area = np.s_[y : y + height, x : x + width]
+            if scene.gray[area].std() < 5:
+                continue
+            part = Scene(scene.gray[area], scene.foreground[area], scene.faces[area])
+            matches = _banks(part, lab[area], (x, y), support)
+            if matches:
+                support = matches[-1].support + 1
+                results.extend(matches)
+    return results
+
+
 def options(scene, rgb):
     if min(scene.gray.shape) < 80 or scene.gray.std() < 5:
         return []
@@ -228,13 +266,7 @@ def options(scene, rgb):
                 break
 
     if not results:
-        for i, subject in enumerate(open_contours(scene, lab)):
-            for flip in (False, True):
-                form = profile(scene, subject, flip, extended=True)
-                if form is not None and same_surface(form, lab):
-                    results.append(Candidate(form, behavior(form), form.score, i))
-            if len(results) >= 5:
-                break
+        results = _banks(scene, lab) or _local_banks(scene, lab)
     for candidate in results:
         rank_pose(scene, candidate)
     results.sort(key=lambda c: c.score, reverse=True)

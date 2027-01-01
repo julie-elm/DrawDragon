@@ -13,7 +13,7 @@ from server.app.articulation import NoSilhouette
 from server.app.automatic import compose
 from server.app.contours import raster
 from server.app.graphite import Pigment, plate
-from server.app.subjects import analyze
+from server.app.subjects import Scene, analyze
 from server.app.surface import discover, open_contours, options
 
 
@@ -31,6 +31,23 @@ class SurfaceChecks(unittest.TestCase):
         rgb = np.full((320, 480, 3), 130, dtype=np.uint8)
         with self.assertRaises(NoSilhouette):
             discover(analyze(rgb), rgb)
+
+    def test_short_edge_near_corner_keeps_full_frame_and_face_mask(self):
+        rgb = np.full((480, 640, 3), 32, np.uint8)
+        rgb[345:382, 380:] = 169
+        gray = cv2.cvtColor(rgb, cv2.COLOR_RGB2GRAY)
+        scene = Scene(gray, np.zeros_like(gray, dtype=np.float32), np.zeros_like(gray))
+        self.assertFalse(list(open_contours(scene, cv2.cvtColor(rgb, cv2.COLOR_RGB2LAB))))
+        drawing = discover(scene, rgb)
+        x, y, _, w, h = map(float, drawing.root.get("data-reveal").split())
+        self.assertEqual((w, h), (640, 480))
+        self.assertTrue(380 < x < 640 and 320 < y < 400)
+        mask = np.asarray(raster(drawing.root).getchannel("A"))
+        self.assertEqual(mask.shape, (480, 640))
+        self.assertGreater(np.count_nonzero(mask[325:405, 380:]), 100)
+        scene.faces[290:440, 350:] = 255
+        with self.assertRaises(NoSilhouette):
+            discover(scene, rgb)
 
     def test_coils_pick_separate_supports(self):
         scene, rgb = scene_from_file("02_coffee.jpg")
