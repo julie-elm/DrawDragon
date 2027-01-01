@@ -13,6 +13,7 @@ from server.app.articulation import NoSilhouette
 from server.app.automatic import compose
 from server.app.contours import raster
 from server.app.graphite import Pigment, plate
+from server.app.rosette import hub, perches
 from server.app.subjects import Scene, analyze
 from server.app.surface import discover, open_contours, options
 
@@ -31,6 +32,42 @@ class SurfaceChecks(unittest.TestCase):
         rgb = np.full((320, 480, 3), 130, dtype=np.uint8)
         with self.assertRaises(NoSilhouette):
             discover(analyze(rgb), rgb)
+
+    def test_radiating_leaves_anchor_anatomy_to_their_junction(self):
+        y, x = np.indices((512, 512))
+        for cx, cy in [(183, 225), (293, 195)]:
+            with self.subTest(center=(cx, cy)):
+                radius = np.hypot(x - cx, y - cy)
+                angle = np.arctan2(y - cy, x - cx)
+                blades = (np.cos(18 * angle) > 0.53) & (radius < 184)
+                gray = np.where(blades | (radius < 24), 30, 224).astype(np.uint8)
+                rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
+                scene = Scene(gray, np.zeros_like(gray, dtype=np.float32), np.zeros_like(gray))
+                center, _ = hub(gray)
+                np.testing.assert_allclose(center, (cx, cy), atol=3)
+                poses = perches(scene, rgb)
+                self.assertGreaterEqual(len(poses), 2)
+                for pose in poses:
+                    p = pose.body
+                    along = (center - p.origin) @ p.axis * 200 / p.length
+                    self.assertLess(p.hip, along)
+                    self.assertLess(along, p.shoulder)
+                    self.assertTrue(all(leaf.path[-1, 1] < cy for leaf in pose.wing))
+                    self.assertGreater(pose.tail.path[-1, 1], cy)
+                drawing = discover(scene, rgb)
+                self.assertEqual(drawing.root.get("data-subject"), "rosette")
+                self.assertEqual(discover(scene, rgb, 1).root.get("data-subject"), "rosette")
+                scene.faces.fill(255)
+                with self.assertRaises(NoSilhouette):
+                    discover(scene, rgb)
+
+    def test_parallel_edges_do_not_form_a_crown(self):
+        gray = np.full((480, 640), 210, np.uint8)
+        gray[:, ::12] = 15
+        gray[360:390, :] = 26
+        rgb = cv2.cvtColor(gray, cv2.COLOR_GRAY2RGB)
+        scene = Scene(gray, np.zeros_like(gray, dtype=np.float32), np.zeros_like(gray))
+        self.assertFalse(perches(scene, rgb))
 
     def test_short_edge_near_corner_keeps_full_frame_and_face_mask(self):
         rgb = np.full((480, 640, 3), 32, np.uint8)

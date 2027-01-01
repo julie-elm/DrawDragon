@@ -5,6 +5,7 @@ from dataclasses import dataclass, replace
 import cv2
 import numpy as np
 
+from . import rosette
 from .anatomy import Skeleton, connect
 from .articulation import NoSilhouette
 from .flank import Flank, profile, same_surface
@@ -304,6 +305,20 @@ def options(scene, rgb):
 
 
 def discover(scene, rgb, variant=0):
+    # Keep alternate searches on the same crown while there are valid poses.
+    # The full image (including its face mask) is used for every placement.
+    perches = rosette.perches(scene, rgb)
+    if perches:
+        drawn = []
+        for perch in perches:
+            drawing = rosette.render(scene, perch)
+            if drawing is not None:
+                drawing.root.set("data-candidates", str(len(perches)))
+                if len(drawn) == variant:
+                    return drawing
+                drawn.append(drawing)
+        if drawn:
+            return drawn[variant % len(drawn)]
     proposals = options(scene, rgb)
     fits = []
     for proposal in proposals:

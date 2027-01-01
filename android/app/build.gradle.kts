@@ -13,8 +13,8 @@ android {
         applicationId = "com.drawdragon"
         minSdk = 29
         targetSdk = 35
-        versionCode = 10
-        versionName = "0.6.4"
+        versionCode = 11
+        versionName = "0.6.5"
         testInstrumentationRunner = "com.drawdragon.SnapshotSweep"
         ndk {
             abiFilters += listOf("arm64-v8a", "armeabi-v7a", "x86_64")
@@ -57,7 +57,7 @@ chaquopy {
                 "app/__init__.py", "app/articulation.py", "app/silhouette.py", "app/contours.py",
                 "app/subjects.py", "app/poses.py", "app/proportions.py", "app/pencil.py",
                 "app/flank.py", "app/spiral.py", "app/surface.py", "app/graphite.py",
-                "app/anatomy.py", "app/collar.py", "app/studies/*.png", "app/models/**", "mobile.py"
+                "app/anatomy.py", "app/collar.py", "app/rosette.py", "app/studies/*.png", "app/models/**", "mobile.py"
             )
         }
     }
