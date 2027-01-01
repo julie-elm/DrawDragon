@@ -26,6 +26,9 @@ android {
         buildConfig = true
     }
 
+    // Test inputs belong to the separate instrumentation APK only.
+    sourceSets.getByName("androidTest").assets.srcDir("../../test_photos")
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

@@ -36,6 +36,23 @@
 
 Если Python 3.10 не обнаружен автоматически, передайте путь параметром `-Pdrawdragon.python=C:/Python310/python.exe`. Файл для установки появится в `android/app/build/outputs/apk/debug/app-debug.apk`. Сборка включает arm64-v8a, armeabi-v7a и x86_64.
 
+## Проверка на Android
+
+Для проверки отладочной сборки на телефоне или эмуляторе соберите второй APK из той же версии проекта и с той же подписью. Команды выполняются из каталога `android`. В переменную `$device` подставьте идентификатор нужного устройства из `adb devices`. Сначала завершите работу со снимком в DrawDragon, так как тест перезапускает процесс приложения.
+
+```powershell
+.\gradlew.bat :app:assembleDebugAndroidTest
+adb devices
+$device = 'идентификатор'
+adb -s $device install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+adb -s $device shell am instrument -w -e phoneCheck 1 com.drawdragon.test/com.drawdragon.SnapshotSweep
+adb -s $device uninstall com.drawdragon.test
+```
+
+Ожидаемый результат — `failures=0` и `INSTRUMENTATION_CODE: -1`. Проверка использует фотографии из `test_photos`, встроенные только в тестовый APK. Она проверяет оба режима поиска, повтор, силу штрихов, чтение PNG для отправки, сохранение через MediaStore, поворот большого JPEG и обработку ошибок. В галерее появляется один тестовый PNG, после чтения тест его удаляет. Файлы пользователя не открываются, отправка не запускается. Время указано для каждого этапа целиком, память — после его завершения.
+
+Отдельно проверьте камеру, системный выбор фото, жесты и открытие меню «Поделиться» на самом телефоне.
+
 ## Локальная проверка на компьютере
 
 Из корня проекта установите зависимости и запустите тот же алгоритм на снимках. Нужен Python 3.12+.

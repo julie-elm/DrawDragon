@@ -12,9 +12,11 @@ import java.io.File
 /** Run the real, offline image pipeline on a directory supplied to the test device. */
 class SnapshotSweep : Instrumentation() {
     private var directory = "sweep"
+    private var phoneCheck = false
 
     override fun onCreate(arguments: Bundle?) {
         super.onCreate(arguments)
+        phoneCheck = arguments?.getString("phoneCheck") == "1"
         arguments?.getString("dataset")?.let {
             require(it.matches(Regex("[a-zA-Z0-9_-]+")))
             directory = it
@@ -23,6 +25,10 @@ class SnapshotSweep : Instrumentation() {
     }
 
     override fun onStart() {
+        if (phoneCheck) {
+            runPhoneCheck()
+            return
+        }
         val context = targetContext
         val root = File(context.getExternalFilesDir(null), directory)
         val inputs = File(root, "photos").listFiles().orEmpty()
